@@ -1,0 +1,32 @@
+# Secrets: never commit API keys
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Benchmark data and indexes (1.41 GB dataset, embeddings, DB volumes)
+data/
+*.parquet
+*.npy
+*.faiss
+pgdata/
+
+# Node / UI
+node_modules/
+.next/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
