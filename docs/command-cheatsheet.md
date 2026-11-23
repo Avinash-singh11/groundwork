@@ -16,7 +16,12 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `git push origin main` | Uploads your commits to GitHub's `main` | End of the session |
 | `git push -u origin main` | Same, and remembers the remote so later `git push` works | First push only |
 | `git pull --rebase origin main` | Brings in new commits and replays yours on top | When a push is rejected, or on a second machine |
-| `git log --oneline` | Lists commits, one per line | To see history |
+| `git log --oneline` | Lists commits, one per line | To see history, and to check whether today's work is committed |
+| `git status -s -uall` | Short status (`M` modified, `??` untracked) and lists every file inside new folders (`-uall` = untracked all; plain status collapses a new folder to one line) | When a new folder's files do not show up |
+| `git --no-pager diff <file>` | Shows the diff straight in the terminal, without the `:` pager that needs `q` | When the diff output gets cut off |
+| `git diff --cached --name-only` | Lists only the names of files that are staged | Quick check that no `.env` or key is staged |
+| `git rm --cached <file>` | Stops tracking a file but keeps it on disk (then `.gitignore` keeps it out) | A file was committed by mistake and should stay local. History still contains it |
+| `Ctrl+C` (when the prompt shows `>>`) | Leaves PowerShell's "waiting for more input" mode (an unclosed quote or bracket) | When a pasted command leaves you stuck on `>>` |
 
 ## SSH and the Oracle VM (PowerShell on the laptop; the VM runs Ubuntu 24.04)
 | Command | What it does | When to use it |
@@ -38,3 +43,5 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `.\.venv\Scripts\python.exe evals/run_retrieval.py --run-id R0-bm25-retrieval --retriever keyword` | Scores retrieval only (recall@k, latency) on the 100-question dev slice; saves a new results/ folder | Each retrieval change |
 | `.\.venv\Scripts\python.exe evals/run_answers.py --run-id R0-bm25` | Retrieve, answer, judge on the dev slice; saves metrics, per-question rows and submission.jsonl | Each answer-quality run |
 | `.\.venv\Scripts\python.exe evals/run_answers.py --resume results/<run folder>` | Continues a run that a daily rate limit stopped (exit code 2) | The day after a run stops |
+| `.\.venv\Scripts\python.exe -I evals\run_answers.py --run-id probe --limit 2 --results-dir $env:TEMP\gw-probe` | Runs only the first 2 questions end to end and saves to a temp folder, so `results/` stays clean | To test the pipeline cheaply (about 11 judge calls, 3 to 4 minutes) |
+| `Get-Content <output file> -Tail 3` | Shows the last 3 lines of a file | To check progress of a long run: the number before `/100` is questions done |

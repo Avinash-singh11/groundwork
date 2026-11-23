@@ -34,3 +34,6 @@ Thumbs.db
 # Local tooling
 .claude/
 .kaggle/
+
+# Private working notes (assistant memory, planning context): kept local, never published
+CLAUDE.md

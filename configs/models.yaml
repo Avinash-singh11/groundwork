@@ -3,4 +3,10 @@
 # Switching provider = changing one line here. Format: <litellm provider>/<model id>.
 models:
   answerer: gemini/gemini-3.5-flash-lite   # the Flash model with a visible free quota (~500 RPD) on our account
-  judge: groq/openai/gpt-oss-120b          # first plan; daily-token fit is being measured
+  judge: cerebras/gpt-oss-120b             # same gpt-oss-120b as the first plan; Cerebras free trial (1M tokens/day)
+
+# Client-side pacing: max requests per minute we send to a model, set just under the provider's limit,
+# so a long eval run never hits 429 errors. Real model ids, not roles.
+rpm_limits:
+  cerebras/gpt-oss-120b: 5        # Cerebras free trial limit for this model is 5 RPM
+  gemini/gemini-3.5-flash-lite: 14  # AI Studio free tier shows ~15 RPM

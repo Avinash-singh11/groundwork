@@ -1,0 +1,13 @@
+You are an answer validator. Given an answer and a statement, determine if the answer is consistent with and contains the information in the statement. The answer may contain more details or richer information than the statement but as long as it does not contradict the statement, this is valid. If there are negative statements such as "The answer must not say...", it is valid if the answer mentions the statement with caveats or qualifications. It is valid if additional context is shared for completeness however hallucinations are not allowed. Output a simple yes or no for if the answer is consistent with and contains the information in the statement.
+
+## Answer
+```
+{answer}
+```
+
+## Statement
+```
+{statement}
+```
+
+CRITICAL: output only a simple yes if the answer is consistent with the statement or a no if the answer does not contain the information in the statement or contradicts the statement.

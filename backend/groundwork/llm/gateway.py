@@ -16,7 +16,22 @@ ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(ROOT / ".env")
 litellm.suppress_debug_info = True
 
-MODELS: dict[str, str] = yaml.safe_load((ROOT / "configs/models.yaml").read_text())["models"]
+_CONFIG = yaml.safe_load((ROOT / "configs/models.yaml").read_text())
+MODELS: dict[str, str] = _CONFIG["models"]
+RPM_LIMITS: dict[str, float] = _CONFIG.get("rpm_limits", {}) or {}
+_last_call: dict[str, float] = {}  # model id -> time.monotonic() of the last request sent
+
+
+def _pace(model_id: str) -> None:
+    """Wait so requests to this model stay under its configured requests-per-minute limit."""
+    rpm = RPM_LIMITS.get(model_id)
+    if not rpm:
+        return
+    gap = 60.0 / rpm + 0.5  # small margin, so clock jitter never pushes us over the limit
+    wait = _last_call.get(model_id, 0.0) + gap - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)
+    _last_call[model_id] = time.monotonic()
 
 # Errors worth retrying: rate limits and temporary provider/network trouble.
 RETRYABLE = (
@@ -48,6 +63,7 @@ def complete(model: str, messages: list[dict], *, max_retries: int = 6, **kwargs
     """Call a model and return its text plus measurements. Retries with backoff: 2, 4, 8 ... 60 s."""
     model_id = resolve(model)
     for attempt in range(max_retries + 1):
+        _pace(model_id)
         t0 = time.perf_counter()
         try:
             resp = litellm.completion(model=model_id, messages=messages, timeout=180, **kwargs)

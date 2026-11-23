@@ -48,6 +48,19 @@ def make_retriever(name: str, db: Path):
     raise SystemExit(f"unknown retriever: {name}")
 
 
+WARMUP_QUERIES = 5
+
+
+def warm_up(search_fn, n: int = WARMUP_QUERIES) -> None:
+    """Untimed searches so the index is in the OS disk cache before timing starts (a live server is always warm).
+    Uses benchmark questions that are NOT in the dev slice, so the timed questions are never pre-loaded."""
+    rows = pq.read_table(QUESTIONS, columns=["question_id", "question"]).to_pylist()
+    dev = set(json.loads(DEV_SLICE.read_text())["question_ids"])
+    held_out = sorted((r for r in rows if r["question_id"] not in dev), key=lambda r: r["question_id"])
+    for r in held_out[:n]:
+        search_fn(r["question"])
+
+
 def percentile(values: list[float], p: float) -> float:
     s = sorted(values)
     pos = (len(s) - 1) * p / 100
@@ -167,8 +180,10 @@ def main() -> None:
         "k": args.k,
         "db": Path(args.db).name,
         "hardware": f"laptop CPU ({platform.processor() or platform.machine()})",
+        "warmup_queries": WARMUP_QUERIES,
     }
 
+    warm_up(lambda q: search(q, args.k))
     per_q = []
     for i, q in enumerate(questions, 1):
         t0 = time.perf_counter()

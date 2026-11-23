@@ -24,7 +24,7 @@ import litellm
 import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run_retrieval import QUESTIONS, ROOT, DEV_SLICE, fmt, mean, percentile, write_leaderboard  # noqa: E402
+from run_retrieval import QUESTIONS, ROOT, DEV_SLICE, WARMUP_QUERIES, fmt, mean, percentile, warm_up, write_leaderboard  # noqa: E402
 
 from groundwork.llm import answer as answer_mod  # noqa: E402
 from groundwork.llm.answer import answer, strip_citations  # noqa: E402
@@ -112,6 +112,7 @@ def aggregate(per_q: list[dict]) -> dict:
         "judge_tokens_total": sum(judge_tokens),
         "judge_tokens_per_question": mean(judge_tokens),
         "judge_output_tokens_total": sum(r["judge_usage"].get("output_tokens", 0) for r in per_q),
+        "judge_cost_usd_total": sum(r["judge_usage"].get("cost_usd", 0.0) for r in per_q),
     }
 
 
@@ -137,6 +138,7 @@ def write_summary(path: Path, run_id: str, cfg: dict, m: dict) -> None:
         f"| Latency p50 / p95 (ms) | {fmt(m['latency_ms_p50'], 0)} / {fmt(m['latency_ms_p95'], 0)} |",
         f"| Answer cost per question (list price, USD) | {'n/a' if cost is None else f'{cost:.5f}'} |",
         f"| Judge calls / tokens (total) | {m['judge_calls_total']} / {m['judge_tokens_total']} |",
+        f"| Judge cost, whole run (list price, USD) | {m.get('judge_cost_usd_total', 0.0):.4f} |",
         "",
         "## Overall by question type",
         "",
@@ -172,6 +174,7 @@ def main() -> None:
             "answerer": resolve("answerer"), "judge": resolve("judge"),
             "max_doc_chars": answer_mod.MAX_DOC_CHARS,
             "hardware": f"laptop ({platform.processor() or platform.machine()})",
+            "warmup_queries": WARMUP_QUERIES,
         }
         run_dir.mkdir(parents=True)
         (run_dir / "config.json").write_text(json.dumps(cfg, indent=2))
@@ -192,6 +195,7 @@ def main() -> None:
     print(f"{run_dir.name}: {len(done)} done, {len(todo)} to go", flush=True)
 
     conn = connect()
+    warm_up(lambda question: search(conn, question, k=cfg["k"]))  # untimed; see run_retrieval.warm_up
     for i, q in enumerate(todo, 1):
         try:
             rec = run_one(conn, q, cfg["k"])

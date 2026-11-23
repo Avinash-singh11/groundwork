@@ -5,6 +5,22 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-11-23 - Day 2 done (R0 answer run saved, judge on Cerebras, warm-up added)
+
+- Done: judge provider set to Cerebras (gpt-oss-120b, free trial); gateway paces requests per model (5 RPM for the
+  judge); judge cost added to run summaries; full R0 answer run; warm-up step added to both eval scripts; first push done.
+- Files: configs/models.yaml, backend/groundwork/llm/gateway.py, evals/run_answers.py, evals/run_retrieval.py,
+  .gitignore (CLAUDE.md ignored), docs/decisions.md, docs/command-cheatsheet.md, docs/our-all-chat-learning.md.
+- Numbers (results/R0-bm25__20261123-074058, dev 100, own judge): overall 0.580, correctness 0.660, completeness 0.632,
+  answer doc recall 0.633, latency p50 5151 ms / p95 10302 ms (laptop, dev-only), answer cost $0.00539 per question,
+  judge 602 calls / 467,406 tokens / $0.2109. BM25 found no expected doc for 24 of 94 questions (avg score 0.042 vs 0.757).
+- Problems: R0 p95 includes cold-disk reads (R0 not re-run, labelled). Warm-up only partly steadies laptop timing
+  (6 GB RAM vs 4.25 GB index), so final latency comes from the Oracle VM. Judge estimate was 368K tokens, actual 467K.
+  CLAUDE.md and the learning file were pushed by `git add .` (repo is private).
+- Waiting on owner: untrack CLAUDE.md (`git rm --cached`); keep the learning file private or public; today's changes
+  are not committed yet. Ownership check: done.
+- Next step: Day 3 (source-aware chunking, Kaggle embedding job, Docker on Oracle), only on the owner's "go".
+
 ## 2026-11-22 - Day 1 done, Day 2 in progress (Oracle VM, keyword index, R0 retrieval, gateway + judge)
 
 - Done: Oracle VM created and SSH works; Groq key set; full FTS5 keyword index built (511,962 docs, 628 s);

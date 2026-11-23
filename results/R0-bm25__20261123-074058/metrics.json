@@ -1,0 +1,43 @@
+{
+  "run_folder": "R0-bm25__20261123-074058",
+  "config": {
+    "run_id": "R0-bm25",
+    "retriever": "keyword",
+    "k": 10,
+    "slice": "dev",
+    "limit": 0,
+    "answerer": "gemini/gemini-3.5-flash-lite",
+    "judge": "cerebras/gpt-oss-120b",
+    "max_doc_chars": 8000,
+    "hardware": "laptop (AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD)"
+  },
+  "metrics": {
+    "n_questions": 100,
+    "overall": 0.5798313492063493,
+    "correctness": 0.66,
+    "completeness": 0.6322306431491215,
+    "answer_doc_recall": 0.6325354609929078,
+    "extra_docs_per_question": 0.9468085106382979,
+    "overall_by_type": {
+      "basic": 0.6824,
+      "completeness": 0.25,
+      "conflicting_info": 0.7357,
+      "constrained": 0.4583,
+      "high_level": 0.0,
+      "info_not_found": 1.0,
+      "intra_document_reasoning": 0.9583,
+      "miscellaneous": 0.6875,
+      "project_related": 0.4571,
+      "semantic": 0.3733
+    },
+    "latency_ms_p50": 5151.1,
+    "latency_ms_p95": 10302.355,
+    "answer_ms_p50": 2045.4499999999998,
+    "answer_cost_usd_per_question": 0.005389074000000001,
+    "judge_calls_total": 602,
+    "judge_tokens_total": 467406,
+    "judge_tokens_per_question": 4674.06,
+    "judge_output_tokens_total": 118385,
+    "judge_cost_usd_total": 0.2109461
+  }
+}
