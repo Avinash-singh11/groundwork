@@ -1,0 +1,1 @@
+python.exe evals\run_retrieval.py --run-id R0-bm25-retrieval

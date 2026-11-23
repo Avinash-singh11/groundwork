@@ -1,0 +1,31 @@
+{
+  "run_folder": "R0-bm25-retrieval__20261122-015512",
+  "config": {
+    "retriever": "keyword",
+    "slice": "dev",
+    "k": 20,
+    "db": "keyword.sqlite",
+    "hardware": "laptop CPU (AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD)"
+  },
+  "metrics": {
+    "n_questions": 100,
+    "n_with_expected_docs": 94,
+    "n_no_expected_docs": 6,
+    "recall@5": 0.585401891252955,
+    "recall@10": 0.6561761229314421,
+    "recall@20": 0.727098108747045,
+    "hit@10": 0.7446808510638298,
+    "recall@10_by_type": {
+      "basic": 0.7714,
+      "completeness": 0.3403,
+      "conflicting_info": 0.875,
+      "constrained": 0.6667,
+      "intra_document_reasoning": 1.0,
+      "miscellaneous": 0.75,
+      "project_related": 0.4774,
+      "semantic": 0.44
+    },
+    "latency_ms_p50": 1812.975,
+    "latency_ms_p95": 3901.316499999999
+  }
+}

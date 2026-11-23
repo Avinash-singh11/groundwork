@@ -1,0 +1,6 @@
+# Model aliases used by the LLM gateway (backend/groundwork/llm/gateway.py).
+# Code asks for a role ("answerer", "judge"); this file says which real model plays it.
+# Switching provider = changing one line here. Format: <litellm provider>/<model id>.
+models:
+  answerer: gemini/gemini-3.5-flash-lite   # the Flash model with a visible free quota (~500 RPD) on our account
+  judge: groq/openai/gpt-oss-120b          # first plan; daily-token fit is being measured

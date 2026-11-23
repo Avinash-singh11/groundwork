@@ -30,3 +30,7 @@ node_modules/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local tooling
+.claude/
+.kaggle/

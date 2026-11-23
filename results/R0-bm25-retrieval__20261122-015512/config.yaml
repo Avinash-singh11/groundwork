@@ -1,0 +1,5 @@
+retriever: "keyword"
+slice: "dev"
+k: 20
+db: "keyword.sqlite"
+hardware: "laptop CPU (AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD)"
