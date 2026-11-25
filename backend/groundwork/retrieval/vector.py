@@ -1,0 +1,121 @@
+"""Vector search over chunk embeddings in Postgres + pgvector (R1 = fixed chunks, R2 = source-aware chunks).
+
+Query vectors use the same model as the chunk vectors (BAAI/bge-small-en-v1.5), from BAAI's official full-precision
+ONNX file, run with onnxruntime on the CPU. Same weights as the Kaggle GPU job, but without PyTorch (a ~15 MB runtime
+instead of several hundred MB). Pooling = the [CLS] token, then normalise to length 1, exactly as the model's
+sentence-transformers config does (1_Pooling: cls, 2_Normalize).
+
+Usage (on the VM, POSTGRES_PASSWORD in the environment):
+  python backend/groundwork/retrieval/vector.py check --strategy fixed      # stored vs re-computed vectors
+  python backend/groundwork/retrieval/vector.py search --strategy fixed "how do we roll back perf-canary?"
+"""
+import argparse
+import os
+import sys
+
+import numpy as np
+import psycopg
+from pgvector.psycopg import register_vector
+
+MODEL_REPO = "BAAI/bge-small-en-v1.5"
+# bge's recommended instruction for short retrieval queries. Passages (chunks) are embedded without it.
+QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+
+
+class Encoder:
+    def __init__(self) -> None:
+        import onnxruntime as ort
+        from huggingface_hub import hf_hub_download
+        from tokenizers import Tokenizer
+
+        self.tok = Tokenizer.from_file(hf_hub_download(MODEL_REPO, "tokenizer.json"))
+        self.tok.enable_truncation(512)
+        self.tok.no_padding()
+        self.sess = ort.InferenceSession(hf_hub_download(MODEL_REPO, "onnx/model.onnx"),
+                                         providers=["CPUExecutionProvider"])
+
+    def encode(self, text: str) -> np.ndarray:
+        e = self.tok.encode(text)  # adds [CLS] ... [SEP]
+        feeds = {name: np.array([ids], dtype=np.int64)
+                 for name, ids in (("input_ids", e.ids), ("attention_mask", e.attention_mask),
+                                   ("token_type_ids", e.type_ids))}
+        cls = self.sess.run(None, feeds)[0][0, 0]  # last_hidden_state[batch 0, token 0] = [CLS]
+        return (cls / np.linalg.norm(cls)).astype(np.float32)
+
+    def encode_query(self, question: str) -> np.ndarray:
+        return self.encode(QUERY_PREFIX + question)
+
+
+def connect() -> psycopg.Connection:
+    pw = os.environ.get("POSTGRES_PASSWORD")
+    if not pw:
+        raise SystemExit("POSTGRES_PASSWORD is not set (pass --env-file infra/.env to docker run).")
+    conn = psycopg.connect(host=os.environ.get("POSTGRES_HOST", "127.0.0.1"),
+                           port=int(os.environ.get("POSTGRES_PORT", "5432")),
+                           user=os.environ.get("POSTGRES_USER", "groundwork"),
+                           dbname=os.environ.get("POSTGRES_DB", "groundwork"), password=pw, autocommit=True)
+    register_vector(conn)
+    return conn
+
+
+def search(conn: psycopg.Connection, enc: Encoder, question: str, k: int = 10, strategy: str = "fixed",
+           chunks_per_doc: int = 5) -> list[dict]:
+    """Top-k unique documents. Fetches k * chunks_per_doc nearest chunks (one doc often has several close
+    chunks), then keeps each doc's best chunk. Distance = cosine distance (0 = same direction)."""
+    n = k * chunks_per_doc
+    vec = enc.encode_query(question)
+    # HNSW returns at most ef_search rows; it must be >= the number of chunks we ask for.
+    conn.execute(f"SET hnsw.ef_search = {min(1000, max(100, n))}")
+    rows = conn.execute(
+        f"SELECT d.doc_id, d.source_type, d.title, c.chunk_id, c.dist FROM ("
+        f"  SELECT doc_row, chunk_id, embedding <=> %s AS dist FROM chunks_{strategy}"
+        f"  ORDER BY embedding <=> %s LIMIT %s"
+        f") c JOIN docs d USING (doc_row) ORDER BY c.dist",
+        (vec, vec, n)).fetchall()
+    hits, seen = [], set()
+    for doc_id, src, title, chunk_id, dist in rows:
+        if doc_id not in seen:
+            seen.add(doc_id)
+            hits.append({"doc_id": doc_id, "source_type": src, "title": title, "chunk_id": chunk_id,
+                         "score": 1 - dist})
+            if len(hits) == k:
+                break
+    return hits
+
+
+def check(conn: psycopg.Connection, enc: Encoder, strategy: str, n: int = 20) -> None:
+    """Re-embed n stored chunks here on the CPU and compare with the vectors the Kaggle GPU job stored.
+    Same model + same input text should give cosine similarity ~1.0 (fp16 on GPU vs fp32 here: tiny gap)."""
+    rows = conn.execute(
+        f"SELECT d.title, c.section, c.text, c.embedding FROM chunks_{strategy} c "
+        f"JOIN docs d USING (doc_row) ORDER BY random() LIMIT %s", (n,)).fetchall()
+    sims = []
+    for title, section, text, stored in rows:
+        parts = [title] if title else []
+        if strategy == "source" and section and not text.startswith(section):
+            parts.append(section)
+        parts.append(text)
+        sims.append(float(np.dot(enc.encode("\n\n".join(parts)), np.asarray(stored, dtype=np.float32))))
+    print(f"{strategy}: cosine(stored, recomputed) over {len(sims)} chunks: "
+          f"min {min(sims):.4f}, mean {sum(sims) / len(sims):.4f}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["check", "search"])
+    ap.add_argument("question", nargs="?", default="")
+    ap.add_argument("--strategy", choices=["fixed", "source"], default="fixed")
+    ap.add_argument("--k", type=int, default=10)
+    args = ap.parse_args()
+    enc, conn = Encoder(), connect()
+    if args.cmd == "check":
+        check(conn, enc, args.strategy)
+    else:
+        if not args.question:
+            sys.exit("give a question")
+        for h in search(conn, enc, args.question, args.k, args.strategy):
+            print(f"{h['score']:.3f}  {h['doc_id']}  [{h['source_type']}]  {h['title'][:70]}")
+
+
+if __name__ == "__main__":
+    main()

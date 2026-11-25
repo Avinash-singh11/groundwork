@@ -45,6 +45,12 @@ def make_retriever(name: str, db: Path):
 
         conn = connect(db)
         return lambda q, k: [h["doc_id"] for h in search(conn, q, k=k)]
+    if name in ("vector-fixed", "vector-source"):  # R1 / R2: pgvector on the VM (latency includes query embedding)
+        from groundwork.retrieval.vector import Encoder, connect, search
+
+        enc, conn = Encoder(), connect()
+        strategy = name.split("-", 1)[1]
+        return lambda q, k: [h["doc_id"] for h in search(conn, enc, q, k=k, strategy=strategy)]
     raise SystemExit(f"unknown retriever: {name}")
 
 
@@ -164,6 +170,7 @@ def main() -> None:
     ap.add_argument("--db", default=str(ROOT / "data/index/keyword.sqlite"))
     ap.add_argument("--results-dir", default=str(ROOT / "results"))
     ap.add_argument("--k", type=int, default=max(KS))
+    ap.add_argument("--hardware", default="", help="where latency is measured, e.g. 'Oracle VM A1.Flex 4 OCPU'")
     args = ap.parse_args()
 
     results_dir = Path(args.results_dir)
@@ -179,7 +186,7 @@ def main() -> None:
         "slice": args.slice,
         "k": args.k,
         "db": Path(args.db).name,
-        "hardware": f"laptop CPU ({platform.processor() or platform.machine()})",
+        "hardware": args.hardware or f"laptop CPU ({platform.processor() or platform.machine()})",
         "warmup_queries": WARMUP_QUERIES,
     }
 

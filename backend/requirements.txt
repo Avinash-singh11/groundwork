@@ -5,3 +5,6 @@ pyarrow==26.0.1
 psycopg[binary]==3.3.9
 pgvector==0.5.1
 tokenizers==0.23.3
+# Day 4: query embedding for vector search (bge-small ONNX on CPU)
+onnxruntime==1.32.0
+huggingface_hub==1.33.0
