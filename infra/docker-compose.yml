@@ -14,7 +14,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql         # the data lives in a volume, so it survives container removal
       - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro   # runs once, on the first start
-    shm_size: 2gb                          # shared memory for parallel index builds
+    shm_size: 10gb                         # parallel HNSW build shares maintenance_work_mem (8 GB) via /dev/shm
     # Tuned for the 24 GB VM: 6 GB cache inside Postgres, 8 GB for building the HNSW index in memory.
     command: >
       postgres
