@@ -1,0 +1,1 @@
+python evals/run_retrieval.py --run-id R3-hybrid-fixed-retrieval --retriever hybrid-fixed --hardware Oracle VM A1.Flex 4 OCPU (ARM)

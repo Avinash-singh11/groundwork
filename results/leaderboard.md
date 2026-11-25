@@ -14,3 +14,5 @@ Retrieval recall@10 scores the retriever alone. Latency is per question, where t
 | R1-vector-fixed-efc200-retrieval__20261125-070817 | dev | n/a | n/a | n/a | n/a | 0.413 | 109.5 | 158.7 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R1-vector-fixed-exact-retrieval__20261125-061149 | dev | n/a | n/a | n/a | n/a | 0.477 | 4222.7 | 4293.9 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R1-vector-fixed-retrieval__20261125-060128 | dev | n/a | n/a | n/a | n/a | 0.434 | 39.6 | 58.8 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R3-bm25-pg-retrieval__20261125-093614 | dev | n/a | n/a | n/a | n/a | 0.679 | 31.5 | 40.9 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R3-hybrid-fixed-retrieval__20261125-093617 | dev | n/a | n/a | n/a | n/a | 0.670 | 126.9 | 195.0 | Oracle VM A1.Flex 4 OCPU (ARM) |

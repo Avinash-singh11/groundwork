@@ -1,0 +1,6 @@
+retriever: "bm25-pg"
+slice: "dev"
+k: 20
+db: "keyword.sqlite"
+hardware: "Oracle VM A1.Flex 4 OCPU (ARM)"
+warmup_queries: 5
