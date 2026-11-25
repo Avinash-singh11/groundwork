@@ -35,6 +35,12 @@ DOC_COLS = ["doc_id", "source_type", "title", "content"]
 CHUNK_COLS = ["chunk_id", "doc_row", "chunk_index", "section", "text", "n_tokens", "embedding"]
 
 
+def pg_text(s: str | None) -> str:
+    """Postgres text can't hold NUL (0x00) bytes; 37 dataset docs contain one. Removed from docs AND chunks
+    alike, so chunk text is still an exact substring of its document."""
+    return (s or "").replace("\x00", "")
+
+
 def connect() -> psycopg.Connection:
     pw = os.environ.get("POSTGRES_PASSWORD")
     if not pw:
@@ -67,7 +73,7 @@ def load_docs(path: str, limit: int) -> None:
                 for doc_id, src, title, content in zip(*(batch.column(i).to_pylist() for i in range(4))):
                     if row >= total:
                         break
-                    copy.write_row((row, doc_id, src, title or "", normalize(content)))
+                    copy.write_row((row, doc_id, src, pg_text(title), pg_text(normalize(content))))
                     row += 1
                 print(f"docs: {row:,}/{total:,} rows, {time.perf_counter() - t0:.0f}s", flush=True)
                 if row >= total:
@@ -91,6 +97,8 @@ def load_chunks(strategy: str, folder: str, limit: int) -> None:
             for f in files:
                 for batch in pq.ParquetFile(f).iter_batches(batch_size=20_000, columns=CHUNK_COLS):
                     cols = [batch.column(i).to_pylist() for i in range(6)]
+                    cols[3] = [pg_text(s) for s in cols[3]]  # section
+                    cols[4] = [pg_text(s) for s in cols[4]]  # text
                     vecs = batch.column(6).flatten().to_numpy().reshape(-1, DIM)
                     for i in range(len(vecs)):
                         if limit and n >= limit:
