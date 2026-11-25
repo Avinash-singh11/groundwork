@@ -22,6 +22,8 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `git diff --cached --name-only` | Lists only the names of files that are staged | Quick check that no `.env` or key is staged |
 | `git rm --cached <file>` | Stops tracking a file but keeps it on disk (then `.gitignore` keeps it out) | A file was committed by mistake and should stay local. History still contains it |
 | `Ctrl+C` (when the prompt shows `>>`) | Leaves PowerShell's "waiting for more input" mode (an unclosed quote or bracket) | When a pasted command leaves you stuck on `>>` |
+| `git diff --staged --stat` | Lists the staged files with line counts (`--stat` = summary, not every line) | Quick check that exactly the intended files are staged |
+| `cd ~/groundwork && sudo rm -rf results/<run folders> && git restore results/leaderboard.md && git pull` (VM) | Deletes VM copies of runs already committed from the laptop (`sudo`: the container wrote them as root), then pulls | After committing VM results on the laptop |
 
 ## SSH and the Oracle VM (PowerShell on the laptop; the VM runs Ubuntu 24.04)
 | Command | What it does | When to use it |
@@ -59,6 +61,10 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `cd ~/groundwork/infra && docker compose up -d` | Starts (or recreates after a config change) the services in docker-compose.yml; data stays in the volume | First start, and after editing the compose file |
 | `docker exec groundwork-db df -h /dev/shm` | Runs a command inside a running container | Check the shared-memory size (10G) |
 | `pip install -q kaggle==2.2.5 six` (inside a container) | Pinned Kaggle CLI plus its missing dependency | The newest kaggle release crashed with `No module named 'six'` |
+| `cd ~/groundwork/infra && docker compose build db` | Builds our own image from `infra/db/Dockerfile` (the `build:` line) and tags it with the `image:` name | After editing the Dockerfile (e.g. adding pg_search) |
+| `docker compose up -d db && docker compose ps` | Recreates only the db container on the new image; the data volume is kept | After `docker compose build db` |
+| `docker ps -a --filter name=gw-bm25` | Shows a container even after it stopped: `Up` = running, `Exited (0)` = finished OK, `Exited (1)` = failed | Is a background job done? |
+| `docker rm <name>` fails "container is running" | You cannot remove a running container; with `&&` the next command is skipped too | Wait for `Exited`, then remove |
 
 ## Postgres + pgvector (psql inside the db container)
 | Command | What it does | When to use it |
@@ -70,6 +76,11 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `python -I backend/groundwork/retrieval/vector.py check --strategy fixed` | Re-embeds 20 stored chunks and compares with Kaggle's vectors (expect ~1.0) | After loading chunks |
 | `python -I backend/groundwork/retrieval/vector.py search --strategy fixed "question"` | Shows the top 10 documents for one question | Quick manual test |
 | `python -I evals/run_retrieval.py --run-id <id> --retriever vector-fixed[-exact] [--ef-search N] --hardware '<label>'` | Retrieval eval on the dev 100, saves a results folder | Every vector run (R1, R2) |
+| `docker exec groundwork-db psql -U groundwork -d groundwork -c "..." -c "..."` | Runs several SQL statements in order (one `-c` each) | Smoke tests, e.g. the pg_search 1,000-doc index test |
+| `... -c "SELECT extversion FROM pg_extension WHERE extname='pg_search'"` | Shows the installed extension version | After changing the db image |
+| `python -I backend/groundwork/ingest/load_pg.py bm25 [--rebuild]` | Builds the BM25 index on docs (title + content, English stemming); 77 s on the VM | Once per database, before keyword/hybrid runs |
+| `python -I backend/groundwork/retrieval/bm25_pg.py "question"` / `hybrid.py --strategy fixed "question"` | Top 10 docs by BM25 / by RRF hybrid (shows bm25 and vector ranks) | Quick manual test |
+| `python -I evals/run_retrieval.py --run-id <id> --retriever bm25-pg\|hybrid-fixed\|hybrid-source [--depth 50] --hardware '<label>'` | Retrieval eval of Postgres BM25 or the RRF hybrid on the dev 100 | R3 runs |
 
 ## Kaggle CLI (laptop venv; on the VM inside a container)
 | Command | What it does | When to use it |
@@ -79,6 +90,8 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `.\.venv\Scripts\kaggle.exe kernels push -p data/kaggle_build/kernel` | Uploads the notebook (then run it in the editor; the batch queue stalls) | Each embedding run |
 | `.\.venv\Scripts\kaggle.exe datasets status <user>/groundwork-chunks-fixed` / `datasets files ...` | Is the output dataset ready, and which files it has | After the Kaggle run publishes |
 | `kaggle datasets download <user>/groundwork-chunks-fixed -p /data/chunks-fixed --unzip` | Downloads and unzips the dataset (needs ~/.kaggle/access_token) | On the VM, before load_pg.py chunks |
+| `.\.venv\Scripts\kaggle.exe kernels push -p data\kaggle_build\kernel --no-run` | Uploads the notebook as a new version without queuing a batch run | Every run: then Run All in the editor |
+| Kaggle editor: View Active Events -> ... -> Stop Session | Cancels a starting or running editor session (the power button is greyed while starting) | Leaving a long GPU queue; never restart repeatedly, the queue position does not improve |
 
 ## Project scripts (PowerShell on the laptop, from the repo folder)
 | Command | What it does | When to use it |

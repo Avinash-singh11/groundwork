@@ -5,6 +5,23 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-11-25 (evening) - Day 4 cont. (calendar Day 5): R3 code + interim runs; R2 Kaggle run stuck in the GPU queue
+
+- Done: pg_search 0.27.1 (real BM25) added to Postgres via a custom image (pgvector 0.8.7-pg18 + pg_search, checksum
+  pinned); BM25 index on docs (title+content, English stemming) built on the VM in 77 s, 881 MB; RRF hybrid retriever;
+  eval retrievers bm25-pg / hybrid-fixed / hybrid-source; per-question analysis of hybrid vs BM25. efc200 runs committed.
+- Files: infra/db/Dockerfile (new), infra/docker-compose.yml, infra/db/init.sql, backend/groundwork/ingest/load_pg.py
+  (bm25 step), retrieval/bm25_pg.py + retrieval/hybrid.py (new), evals/run_retrieval.py.
+- Numbers (dev 100, Oracle VM): BM25 in Postgres recall@10 0.679, hit@10 0.734, p50 31.5 / p95 40.9 ms
+  (results/R3-bm25-pg-retrieval__20261125-093614). Hybrid BM25 + fixed vectors, RRF k60, depth 50: recall@10 0.670,
+  hit@10 0.734, p50 126.9 / p95 195.0 ms (results/R3-hybrid-fixed-retrieval__20261125-093617). Better on 4, worse on 10.
+- Problems: Kaggle T4 editor session queue 551 -> 642 -> 1105 (no start in ~6 h); the R2 embed never started.
+  VM cleanup needs `sudo rm` (results written by root). config.yaml records `db: keyword.sqlite` for non-keyword runs.
+- Waiting on owner: start the R2 Kaggle editor run (notebook groundwork-embed-source is pushed, code dataset versioned,
+  secret ticked, T4 x2, Internet on); owner chose editor-only (no Save Version batch run).
+- Next step: Kaggle editor Run All on groundwork-embed-source; after `publish: saved`, on the VM download + load
+  chunks_source (ef_construction 200), run `vector-source` (R2) and `hybrid-source`; official R3 = BM25 + better chunking.
+
 ## 2026-11-25 - Days 3-4 (chunker, Kaggle embed, Postgres+pgvector on Oracle, R1 vector-only done)
 
 - Done: chunker (fixed 400/50 + source-aware); Kaggle embed job (interactive session + publish to a private dataset);
