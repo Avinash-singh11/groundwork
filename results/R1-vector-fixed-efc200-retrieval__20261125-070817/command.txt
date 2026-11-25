@@ -1,0 +1,1 @@
+python evals/run_retrieval.py --run-id R1-vector-fixed-efc200-retrieval --retriever vector-fixed --hardware Oracle VM A1.Flex 4 OCPU (ARM)

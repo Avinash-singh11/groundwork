@@ -1,0 +1,33 @@
+{
+  "run_folder": "R1-vector-fixed-efc200-retrieval__20261125-070817",
+  "config": {
+    "retriever": "vector-fixed",
+    "slice": "dev",
+    "k": 20,
+    "db": "keyword.sqlite",
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+    "warmup_queries": 5,
+    "ef_search": 100
+  },
+  "metrics": {
+    "n_questions": 100,
+    "n_with_expected_docs": 94,
+    "n_no_expected_docs": 6,
+    "recall@5": 0.37293144208037826,
+    "recall@10": 0.41282505910165485,
+    "recall@20": 0.4518321513002364,
+    "hit@10": 0.48936170212765956,
+    "recall@10_by_type": {
+      "basic": 0.4857,
+      "completeness": 0.0903,
+      "conflicting_info": 0.875,
+      "constrained": 0.75,
+      "intra_document_reasoning": 0.5,
+      "miscellaneous": 0.25,
+      "project_related": 0.4306,
+      "semantic": 0.2
+    },
+    "latency_ms_p50": 109.52000000000001,
+    "latency_ms_p95": 158.6695
+  }
+}
