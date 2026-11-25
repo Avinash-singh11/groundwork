@@ -5,9 +5,10 @@ ONNX file, run with onnxruntime on the CPU. Same weights as the Kaggle GPU job, 
 instead of several hundred MB). Pooling = the [CLS] token, then normalise to length 1, exactly as the model's
 sentence-transformers config does (1_Pooling: cls, 2_Normalize).
 
-Usage (on the VM, POSTGRES_PASSWORD in the environment):
-  python backend/groundwork/retrieval/vector.py check --strategy fixed      # stored vs re-computed vectors
-  python backend/groundwork/retrieval/vector.py search --strategy fixed "how do we roll back perf-canary?"
+Usage (on the VM, POSTGRES_PASSWORD in the environment). -I is required: without it Python puts this folder first
+on the import path and our keyword.py hides the standard library's `keyword` module.
+  python -I backend/groundwork/retrieval/vector.py check --strategy fixed      # stored vs re-computed vectors
+  python -I backend/groundwork/retrieval/vector.py search --strategy fixed "how do we roll back perf-canary?"
 """
 import argparse
 import os
@@ -95,7 +96,7 @@ def check(conn: psycopg.Connection, enc: Encoder, strategy: str, n: int = 20) ->
         if strategy == "source" and section and not text.startswith(section):
             parts.append(section)
         parts.append(text)
-        sims.append(float(np.dot(enc.encode("\n\n".join(parts)), np.asarray(stored, dtype=np.float32))))
+        sims.append(float(np.dot(enc.encode("\n\n".join(parts)), stored.to_numpy())))  # pgvector returns a Vector
     print(f"{strategy}: cosine(stored, recomputed) over {len(sims)} chunks: "
           f"min {min(sims):.4f}, mean {sum(sims) / len(sims):.4f}")
 
