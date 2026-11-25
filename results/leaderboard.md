@@ -7,3 +7,4 @@ Retrieval recall@10 scores the retriever alone. Latency is per question, where t
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | R0-bm25-retrieval__20261122-015512 | dev | n/a | n/a | n/a | n/a | 0.656 | 1813.0 | 3901.3 | laptop CPU (AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD) |
 | R0-bm25__20261123-074058 | dev | 0.580 | 0.660 | 0.632 | 0.633 | n/a | 5151.1 | 10302.4 | laptop (AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD) |
+| R1-vector-fixed-retrieval__20261125-060128 | dev | n/a | n/a | n/a | n/a | 0.434 | 39.6 | 58.8 | Oracle VM A1.Flex 4 OCPU (ARM) |
