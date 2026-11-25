@@ -38,7 +38,7 @@ def load_questions(slice_name: str) -> list[dict]:
     return sorted(rows, key=lambda r: r["question_id"])
 
 
-def make_retriever(name: str, db: Path, ef_search: int = 0):
+def make_retriever(name: str, db: Path, ef_search: int = 0, depth: int = 50):
     """Return search(question, k) -> list of doc_ids, best first. Add new retrievers here (R1+)."""
     if name == "keyword":
         from groundwork.retrieval.keyword import connect, search
@@ -53,6 +53,22 @@ def make_retriever(name: str, db: Path, ef_search: int = 0):
         strategy, exact = name.split("-")[1], name.endswith("-exact")
         return lambda q, k: [h["doc_id"] for h in search(conn, enc, q, k=k, strategy=strategy, exact=exact,
                                                          ef_search=ef_search)]
+    # R3 control: BM25 inside Postgres (pg_search) alone, to compare with R0's SQLite BM25 before fusing.
+    if name == "bm25-pg":
+        from groundwork.retrieval import bm25_pg
+        from groundwork.retrieval.vector import connect
+
+        conn = connect()
+        return lambda q, k: [h["doc_id"] for h in bm25_pg.search(conn, q, k=k)]
+    # R3: BM25 + vector (fixed or source chunks), fused with RRF. depth = candidates from each list.
+    if name in ("hybrid-fixed", "hybrid-source"):
+        from groundwork.retrieval import hybrid
+        from groundwork.retrieval.vector import Encoder, connect
+
+        enc, conn = Encoder(), connect()
+        strategy = name.split("-")[1]
+        return lambda q, k: [h["doc_id"] for h in hybrid.search(conn, enc, q, k=k, strategy=strategy,
+                                                                 depth=max(depth, k), ef_search=ef_search)]
     raise SystemExit(f"unknown retriever: {name}")
 
 
@@ -174,6 +190,7 @@ def main() -> None:
     ap.add_argument("--k", type=int, default=max(KS))
     ap.add_argument("--hardware", default="", help="where latency is measured, e.g. 'Oracle VM A1.Flex 4 OCPU'")
     ap.add_argument("--ef-search", type=int, default=0, help="vector retrievers: HNSW ef_search (0 = smallest safe)")
+    ap.add_argument("--depth", type=int, default=50, help="hybrid: candidates from each list before RRF")
     args = ap.parse_args()
 
     results_dir = Path(args.results_dir)
@@ -183,7 +200,7 @@ def main() -> None:
         raise SystemExit(f"{run_dir} exists; results are never overwritten.")
 
     questions = load_questions(args.slice)
-    search = make_retriever(args.retriever, Path(args.db), args.ef_search)
+    search = make_retriever(args.retriever, Path(args.db), args.ef_search, args.depth)
     cfg = {
         "retriever": args.retriever,
         "slice": args.slice,
@@ -194,6 +211,12 @@ def main() -> None:
     }
     if args.retriever.startswith("vector-"):
         cfg["ef_search"] = min(1000, max(args.k * 5, args.ef_search or 100))  # the value search() actually sets
+    if args.retriever.startswith("hybrid-"):
+        from groundwork.retrieval.hybrid import RRF_K
+
+        depth = max(args.depth, args.k)
+        cfg.update({"fusion": "rrf", "rrf_k": RRF_K, "depth_per_list": depth,
+                    "ef_search": min(1000, max(depth * 5, args.ef_search or 100))})
 
     warm_up(lambda q: search(q, args.k))
     per_q = []

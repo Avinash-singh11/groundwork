@@ -1,6 +1,8 @@
 -- Groundwork schema. Postgres runs this once, when the data volume is empty (first `docker compose up`).
 
 CREATE EXTENSION IF NOT EXISTS vector;
+-- BM25 full-text search (ParadeDB). An existing database gets it from `load_pg.py bm25` instead.
+CREATE EXTENSION IF NOT EXISTS pg_search;
 
 -- One row per dataset document. doc_row = the row number in the dataset Parquet file. It is the real key:
 -- doc_id is not unique (the dataset reuses 4 ids for 2 different docs each).

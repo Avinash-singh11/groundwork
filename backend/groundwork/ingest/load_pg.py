@@ -1,9 +1,10 @@
 """Load documents, chunks and vector indexes into Postgres + pgvector (the Oracle VM database).
 
-Three steps, run in this order:
+Steps, run in this order:
   docs   : all 511,962 documents from the dataset Parquet  -> table docs
   chunks : Kaggle output part-*.parquet (text + embedding)  -> table chunks_<strategy>
   index  : HNSW vector index + doc_row index on chunks_<strategy>
+  bm25   : BM25 full-text index on docs (pg_search), for hybrid search (R3); needs only the docs step
 
 Uses COPY (Postgres bulk load), far faster than row-by-row INSERT. Each step refuses to run twice
 (it checks the table is empty first), so a mistake can't load duplicate rows.
@@ -16,6 +17,7 @@ Usage (on the VM, inside a python container, see docs/command-cheatsheet.md):
   python backend/groundwork/ingest/load_pg.py chunks --strategy fixed --dir data/chunks-fixed
   python backend/groundwork/ingest/load_pg.py index --strategy fixed
   python backend/groundwork/ingest/load_pg.py index --strategy fixed --ef-construction 200 --rebuild
+  python backend/groundwork/ingest/load_pg.py bm25
 """
 import argparse
 import glob
@@ -136,21 +138,44 @@ def build_index(strategy: str, m: int, ef_construction: int, rebuild: bool) -> N
         print(f"{table}: HNSW index (m={m}, ef_construction={ef_construction}) in {secs:.0f}s, size {size}")
 
 
+def build_bm25(rebuild: bool) -> None:
+    """BM25 full-text index on docs (title + content), the keyword half of hybrid search (R3).
+    Mirrors the R0 SQLite index: same two fields, words lowercased and English-stemmed, no stopwords removed
+    in the index (the query side drops them, as R0 does). pnorms=true stores per-document lengths in a form
+    that makes "top k by BM25 score" queries faster (ParadeDB docs, 0.26+)."""
+    with connect() as conn:
+        conn.autocommit = True
+        conn.execute("CREATE EXTENSION IF NOT EXISTS pg_search")
+        if rebuild:
+            conn.execute("DROP INDEX IF EXISTS docs_bm25")
+            print("docs: dropped old BM25 index", flush=True)
+        t0 = time.perf_counter()
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS docs_bm25 ON docs USING bm25 (doc_row, "
+            "(title::pdb.simple('stemmer=english')), "
+            "(content::pdb.simple('stemmer=english', 'pnorms=true')))")
+        secs = time.perf_counter() - t0
+        size = conn.execute("SELECT pg_size_pretty(pg_relation_size('docs_bm25'))").fetchone()[0]
+        print(f"docs: BM25 index in {secs:.0f}s, size {size}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["docs", "chunks", "index"])
+    ap.add_argument("step", choices=["docs", "chunks", "index", "bm25"])
     ap.add_argument("--docs", default="data/test.parquet", help="dataset documents Parquet (docs step)")
     ap.add_argument("--strategy", choices=["fixed", "source"], default="fixed")
     ap.add_argument("--dir", default="", help="folder with Kaggle part-*.parquet files (chunks step)")
     ap.add_argument("--limit", type=int, default=0, help="load only the first N rows (testing)")
     ap.add_argument("--m", type=int, default=16, help="index step: HNSW links per node")
     ap.add_argument("--ef-construction", type=int, default=64, help="index step: HNSW build search width")
-    ap.add_argument("--rebuild", action="store_true", help="index step: drop the existing HNSW index first")
+    ap.add_argument("--rebuild", action="store_true", help="index/bm25 step: drop the existing index first")
     args = ap.parse_args()
     if args.step == "docs":
         load_docs(args.docs, args.limit)
     elif args.step == "chunks":
         load_chunks(args.strategy, args.dir or f"data/chunks-{args.strategy}", args.limit)
+    elif args.step == "bm25":
+        build_bm25(args.rebuild)
     else:
         build_index(args.strategy, args.m, args.ef_construction, args.rebuild)
 

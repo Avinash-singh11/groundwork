@@ -2,7 +2,8 @@
 # Day 4: Postgres + pgvector. Later days add the backend (Day 5), Caddy for HTTPS (Day 7) and Redis (Day 11).
 services:
   db:
-    image: pgvector/pgvector:0.8.7-pg18   # official Postgres 18 with the pgvector extension, arm64 build
+    build: ./db                            # db/Dockerfile = pgvector/pgvector:0.8.7-pg18 + pg_search (BM25), Day 4 R3
+    image: groundwork-db:pg18-pgvector0.8.7-pgsearch0.27.1
     container_name: groundwork-db
     restart: unless-stopped                # comes back by itself after a crash or a VM reboot
     environment:
@@ -18,6 +19,7 @@ services:
     # Tuned for the 24 GB VM: 6 GB cache inside Postgres, 8 GB for building the HNSW index in memory.
     command: >
       postgres
+      -c shared_preload_libraries=pg_search
       -c shared_buffers=6GB
       -c effective_cache_size=16GB
       -c maintenance_work_mem=8GB

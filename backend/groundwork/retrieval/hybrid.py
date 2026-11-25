@@ -1,0 +1,64 @@
+"""Hybrid search (R3): BM25 keyword search + vector search, merged with Reciprocal Rank Fusion (RRF).
+
+RRF: each document gets sum over the two lists of 1 / (RRF_K + rank), rank starting at 1. A document near the
+top of either list ends up near the top. It uses only ranks, not raw scores, so BM25 scores (unbounded) and
+cosine similarities (0..1) never need to be put on one scale. RRF_K = 60 is the value from the original RRF paper
+(Cormack et al., 2009); it keeps a single #1 rank from outweighing agreement between the two lists.
+
+Both searches run one after the other here; running them in parallel is an R7 (speed) change.
+
+Usage (on the VM):
+  python -I backend/groundwork/retrieval/hybrid.py --strategy fixed "how do we roll back perf-canary?"
+"""
+import argparse
+import sys
+from pathlib import Path
+
+import psycopg
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # backend/, so `groundwork` imports under python -I
+from groundwork.retrieval import bm25_pg, vector
+
+RRF_K = 60
+DEPTH = 50  # candidates taken from each list before fusing
+
+
+def rrf(ranked_lists: list[list[str]], rrf_k: int = RRF_K) -> list[tuple[str, float]]:
+    """Fuse ranked lists of doc_ids. Returns (doc_id, rrf score), best first; ties keep first-seen order."""
+    scores: dict[str, float] = {}
+    for ranked in ranked_lists:
+        for rank, doc_id in enumerate(ranked, 1):
+            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (rrf_k + rank)
+    return sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
+
+
+def search(conn: psycopg.Connection, enc: vector.Encoder, question: str, k: int = 10, strategy: str = "fixed",
+           depth: int = DEPTH, rrf_k: int = RRF_K, ef_search: int = 0) -> list[dict]:
+    kw = bm25_pg.search(conn, question, k=depth)
+    vec = vector.search(conn, enc, question, k=depth, strategy=strategy, ef_search=ef_search)
+    info = {h["doc_id"]: h for h in vec}
+    info.update({h["doc_id"]: h for h in kw})
+    kw_rank = {h["doc_id"]: i for i, h in enumerate(kw, 1)}
+    vec_rank = {h["doc_id"]: i for i, h in enumerate(vec, 1)}
+    hits = []
+    for doc_id, score in rrf([[h["doc_id"] for h in kw], [h["doc_id"] for h in vec]], rrf_k)[:k]:
+        h = info[doc_id]
+        hits.append({"doc_id": doc_id, "source_type": h["source_type"], "title": h["title"], "score": score,
+                     "bm25_rank": kw_rank.get(doc_id), "vector_rank": vec_rank.get(doc_id)})
+    return hits
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("question")
+    ap.add_argument("--strategy", choices=["fixed", "source"], default="fixed")
+    ap.add_argument("--k", type=int, default=10)
+    args = ap.parse_args()
+    enc, conn = vector.Encoder(), vector.connect()
+    for h in search(conn, enc, args.question, args.k, args.strategy):
+        print(f"{h['score']:.4f}  bm25#{h['bm25_rank'] or '-'}  vec#{h['vector_rank'] or '-'}  "
+              f"{h['doc_id']}  [{h['source_type']}]  {h['title'][:60]}")
+
+
+if __name__ == "__main__":
+    main()
