@@ -1,0 +1,33 @@
+# Groundwork services on the Oracle VM. Start: `docker compose up -d` (run inside infra/).
+# Day 4: Postgres + pgvector. Later days add the backend (Day 5), Caddy for HTTPS (Day 7) and Redis (Day 11).
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg18   # official Postgres 18 with the pgvector extension, arm64 build
+    container_name: groundwork-db
+    restart: unless-stopped                # comes back by itself after a crash or a VM reboot
+    environment:
+      POSTGRES_USER: groundwork
+      POSTGRES_DB: groundwork
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}
+    ports:
+      - "127.0.0.1:5432:5432"              # reachable only from the VM itself, never from the internet
+    volumes:
+      - pgdata:/var/lib/postgresql         # the data lives in a volume, so it survives container removal
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro   # runs once, on the first start
+    shm_size: 2gb                          # shared memory for parallel index builds
+    # Tuned for the 24 GB VM: 6 GB cache inside Postgres, 8 GB for building the HNSW index in memory.
+    command: >
+      postgres
+      -c shared_buffers=6GB
+      -c effective_cache_size=16GB
+      -c maintenance_work_mem=8GB
+      -c max_parallel_maintenance_workers=3
+      -c work_mem=64MB
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U groundwork -d groundwork"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

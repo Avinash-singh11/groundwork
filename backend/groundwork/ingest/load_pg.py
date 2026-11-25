@@ -1,0 +1,143 @@
+"""Load documents, chunks and vector indexes into Postgres + pgvector (the Oracle VM database).
+
+Three steps, run in this order:
+  docs   : all 511,962 documents from the dataset Parquet  -> table docs
+  chunks : Kaggle output part-*.parquet (text + embedding)  -> table chunks_<strategy>
+  index  : HNSW vector index + doc_row index on chunks_<strategy>
+
+Uses COPY (Postgres bulk load), far faster than row-by-row INSERT. Each step refuses to run twice
+(it checks the table is empty first), so a mistake can't load duplicate rows.
+
+Connection: POSTGRES_PASSWORD from the environment (infra/.env); user, db, host and port default to the
+values in infra/docker-compose.yml.
+
+Usage (on the VM, inside a python container, see docs/command-cheatsheet.md):
+  python backend/groundwork/ingest/load_pg.py docs --docs data/test.parquet
+  python backend/groundwork/ingest/load_pg.py chunks --strategy fixed --dir data/chunks-fixed
+  python backend/groundwork/ingest/load_pg.py index --strategy fixed
+"""
+import argparse
+import glob
+import os
+import sys
+import time
+from pathlib import Path
+
+import pyarrow.parquet as pq
+import psycopg
+from pgvector.psycopg import register_vector
+
+sys.path.insert(0, str(Path(__file__).parent))
+from chunk import normalize  # noqa: E402  (same text cleaning the chunker used)
+
+DIM = 384
+DOC_COLS = ["doc_id", "source_type", "title", "content"]
+CHUNK_COLS = ["chunk_id", "doc_row", "chunk_index", "section", "text", "n_tokens", "embedding"]
+
+
+def connect() -> psycopg.Connection:
+    pw = os.environ.get("POSTGRES_PASSWORD")
+    if not pw:
+        raise SystemExit("POSTGRES_PASSWORD is not set (pass --env-file infra/.env to docker run).")
+    return psycopg.connect(
+        host=os.environ.get("POSTGRES_HOST", "127.0.0.1"),
+        port=int(os.environ.get("POSTGRES_PORT", "5432")),
+        user=os.environ.get("POSTGRES_USER", "groundwork"),
+        dbname=os.environ.get("POSTGRES_DB", "groundwork"),
+        password=pw,
+    )
+
+
+def require_empty(conn: psycopg.Connection, table: str) -> None:
+    n = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+    if n:
+        raise SystemExit(f"{table} already has {n:,} rows. Refusing to load again "
+                         f"(to reload: TRUNCATE {table} CASCADE, then run this step again).")
+
+
+def load_docs(path: str, limit: int) -> None:
+    pf = pq.ParquetFile(path)
+    total = limit or pf.metadata.num_rows
+    t0, row = time.perf_counter(), 0
+    with connect() as conn:
+        require_empty(conn, "docs")
+        with conn.cursor() as cur, cur.copy(
+                "COPY docs (doc_row, doc_id, source_type, title, content) FROM STDIN") as copy:
+            for batch in pf.iter_batches(batch_size=5_000, columns=DOC_COLS):
+                for doc_id, src, title, content in zip(*(batch.column(i).to_pylist() for i in range(4))):
+                    if row >= total:
+                        break
+                    copy.write_row((row, doc_id, src, title or "", normalize(content)))
+                    row += 1
+                print(f"docs: {row:,}/{total:,} rows, {time.perf_counter() - t0:.0f}s", flush=True)
+                if row >= total:
+                    break
+        conn.execute("ANALYZE docs")
+    print(f"docs: done, {row:,} rows in {time.perf_counter() - t0:.0f}s")
+
+
+def load_chunks(strategy: str, folder: str, limit: int) -> None:
+    table = f"chunks_{strategy}"
+    files = sorted(glob.glob(os.path.join(folder, "part-*.parquet")))
+    if not files:
+        raise SystemExit(f"no part-*.parquet files in {folder}")
+    t0, n = time.perf_counter(), 0
+    with connect() as conn:
+        register_vector(conn)
+        require_empty(conn, table)
+        with conn.cursor() as cur, cur.copy(
+                f"COPY {table} ({', '.join(CHUNK_COLS)}) FROM STDIN WITH (FORMAT BINARY)") as copy:
+            copy.set_types(["text", "int4", "int4", "text", "text", "int4", "vector"])
+            for f in files:
+                for batch in pq.ParquetFile(f).iter_batches(batch_size=20_000, columns=CHUNK_COLS):
+                    cols = [batch.column(i).to_pylist() for i in range(6)]
+                    vecs = batch.column(6).flatten().to_numpy().reshape(-1, DIM)
+                    for i in range(len(vecs)):
+                        if limit and n >= limit:
+                            break
+                        copy.write_row([c[i] for c in cols] + [vecs[i]])
+                        n += 1
+                    print(f"{table}: {n:,} rows, {time.perf_counter() - t0:.0f}s ({Path(f).name})", flush=True)
+                    if limit and n >= limit:
+                        break
+                if limit and n >= limit:
+                    break
+        conn.execute(f"ANALYZE {table}")
+    print(f"{table}: done, {n:,} rows in {time.perf_counter() - t0:.0f}s")
+
+
+def build_index(strategy: str) -> None:
+    table = f"chunks_{strategy}"
+    with connect() as conn:
+        conn.autocommit = True
+        t0 = time.perf_counter()
+        conn.execute(f"CREATE INDEX IF NOT EXISTS {table}_doc_row_idx ON {table} (doc_row)")
+        print(f"{table}: doc_row index in {time.perf_counter() - t0:.0f}s", flush=True)
+        # HNSW = a graph over the vectors; a search walks the graph instead of comparing with all rows.
+        # m = links per node, ef_construction = how hard the build searches for good links (pgvector defaults).
+        t0 = time.perf_counter()
+        conn.execute(f"CREATE INDEX IF NOT EXISTS {table}_embedding_hnsw ON {table} "
+                     f"USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)")
+        secs = time.perf_counter() - t0
+        size = conn.execute(f"SELECT pg_size_pretty(pg_relation_size('{table}_embedding_hnsw'))").fetchone()[0]
+        print(f"{table}: HNSW index in {secs:.0f}s, size {size}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("step", choices=["docs", "chunks", "index"])
+    ap.add_argument("--docs", default="data/test.parquet", help="dataset documents Parquet (docs step)")
+    ap.add_argument("--strategy", choices=["fixed", "source"], default="fixed")
+    ap.add_argument("--dir", default="", help="folder with Kaggle part-*.parquet files (chunks step)")
+    ap.add_argument("--limit", type=int, default=0, help="load only the first N rows (testing)")
+    args = ap.parse_args()
+    if args.step == "docs":
+        load_docs(args.docs, args.limit)
+    elif args.step == "chunks":
+        load_chunks(args.strategy, args.dir or f"data/chunks-{args.strategy}", args.limit)
+    else:
+        build_index(args.strategy)
+
+
+if __name__ == "__main__":
+    main()

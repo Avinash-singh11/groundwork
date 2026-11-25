@@ -1,0 +1,7 @@
+# Libraries for code that runs on the Oracle VM (inside Docker). Pinned so every run installs the same versions.
+# Day 4: Postgres loader. The backend image (Day 5) adds its libraries here.
+numpy==2.5.5
+pyarrow==26.0.1
+psycopg[binary]==3.3.9
+pgvector==0.5.1
+tokenizers==0.23.3
