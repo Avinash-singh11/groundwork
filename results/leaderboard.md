@@ -7,5 +7,8 @@ Retrieval recall@10 scores the retriever alone. Latency is per question, where t
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | R0-bm25-retrieval__20261122-015512 | dev | n/a | n/a | n/a | n/a | 0.656 | 1813.0 | 3901.3 | laptop CPU (AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD) |
 | R0-bm25__20261123-074058 | dev | 0.580 | 0.660 | 0.632 | 0.633 | n/a | 5151.1 | 10302.4 | laptop (AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD) |
+| R1-vector-fixed-ef200-retrieval__20261125-063228 | dev | n/a | n/a | n/a | n/a | 0.423 | 28.1 | 37.1 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R1-vector-fixed-ef400-retrieval__20261125-063236 | dev | n/a | n/a | n/a | n/a | 0.423 | 32.6 | 42.4 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R1-vector-fixed-ef800-retrieval__20261125-063241 | dev | n/a | n/a | n/a | n/a | 0.423 | 40.8 | 55.6 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R1-vector-fixed-exact-retrieval__20261125-061149 | dev | n/a | n/a | n/a | n/a | 0.477 | 4222.7 | 4293.9 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R1-vector-fixed-retrieval__20261125-060128 | dev | n/a | n/a | n/a | n/a | 0.434 | 39.6 | 58.8 | Oracle VM A1.Flex 4 OCPU (ARM) |
