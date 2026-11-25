@@ -15,6 +15,7 @@ Usage (on the VM, inside a python container, see docs/command-cheatsheet.md):
   python backend/groundwork/ingest/load_pg.py docs --docs data/test.parquet
   python backend/groundwork/ingest/load_pg.py chunks --strategy fixed --dir data/chunks-fixed
   python backend/groundwork/ingest/load_pg.py index --strategy fixed
+  python backend/groundwork/ingest/load_pg.py index --strategy fixed --ef-construction 200 --rebuild
 """
 import argparse
 import glob
@@ -114,21 +115,25 @@ def load_chunks(strategy: str, folder: str, limit: int) -> None:
     print(f"{table}: done, {n:,} rows in {time.perf_counter() - t0:.0f}s")
 
 
-def build_index(strategy: str) -> None:
+def build_index(strategy: str, m: int, ef_construction: int, rebuild: bool) -> None:
     table = f"chunks_{strategy}"
     with connect() as conn:
         conn.autocommit = True
         t0 = time.perf_counter()
         conn.execute(f"CREATE INDEX IF NOT EXISTS {table}_doc_row_idx ON {table} (doc_row)")
         print(f"{table}: doc_row index in {time.perf_counter() - t0:.0f}s", flush=True)
+        if rebuild:  # drop the old vector index so it can be built again with new settings
+            conn.execute(f"DROP INDEX IF EXISTS {table}_embedding_hnsw")
+            print(f"{table}: dropped old HNSW index", flush=True)
         # HNSW = a graph over the vectors; a search walks the graph instead of comparing with all rows.
-        # m = links per node, ef_construction = how hard the build searches for good links (pgvector defaults).
+        # m = links per node, ef_construction = how hard the build searches for good links. pgvector's defaults
+        # (16, 64) left some chunks unreachable on this data, so R1 measured a stronger build (see decisions.md).
         t0 = time.perf_counter()
-        conn.execute(f"CREATE INDEX IF NOT EXISTS {table}_embedding_hnsw ON {table} "
-                     f"USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)")
+        conn.execute(f"CREATE INDEX IF NOT EXISTS {table}_embedding_hnsw ON {table} USING hnsw "
+                     f"(embedding vector_cosine_ops) WITH (m = {m}, ef_construction = {ef_construction})")
         secs = time.perf_counter() - t0
         size = conn.execute(f"SELECT pg_size_pretty(pg_relation_size('{table}_embedding_hnsw'))").fetchone()[0]
-        print(f"{table}: HNSW index in {secs:.0f}s, size {size}")
+        print(f"{table}: HNSW index (m={m}, ef_construction={ef_construction}) in {secs:.0f}s, size {size}")
 
 
 def main() -> None:
@@ -138,13 +143,16 @@ def main() -> None:
     ap.add_argument("--strategy", choices=["fixed", "source"], default="fixed")
     ap.add_argument("--dir", default="", help="folder with Kaggle part-*.parquet files (chunks step)")
     ap.add_argument("--limit", type=int, default=0, help="load only the first N rows (testing)")
+    ap.add_argument("--m", type=int, default=16, help="index step: HNSW links per node")
+    ap.add_argument("--ef-construction", type=int, default=64, help="index step: HNSW build search width")
+    ap.add_argument("--rebuild", action="store_true", help="index step: drop the existing HNSW index first")
     args = ap.parse_args()
     if args.step == "docs":
         load_docs(args.docs, args.limit)
     elif args.step == "chunks":
         load_chunks(args.strategy, args.dir or f"data/chunks-{args.strategy}", args.limit)
     else:
-        build_index(args.strategy)
+        build_index(args.strategy, args.m, args.ef_construction, args.rebuild)
 
 
 if __name__ == "__main__":
