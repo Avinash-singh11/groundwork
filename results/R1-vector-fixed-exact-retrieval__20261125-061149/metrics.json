@@ -1,0 +1,32 @@
+{
+  "run_folder": "R1-vector-fixed-exact-retrieval__20261125-061149",
+  "config": {
+    "retriever": "vector-fixed-exact",
+    "slice": "dev",
+    "k": 20,
+    "db": "keyword.sqlite",
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+    "warmup_queries": 5
+  },
+  "metrics": {
+    "n_questions": 100,
+    "n_with_expected_docs": 94,
+    "n_no_expected_docs": 6,
+    "recall@5": 0.4261229314420804,
+    "recall@10": 0.47665484633569744,
+    "recall@20": 0.5103427895981087,
+    "hit@10": 0.5531914893617021,
+    "recall@10_by_type": {
+      "basic": 0.5714,
+      "completeness": 0.0903,
+      "conflicting_info": 0.875,
+      "constrained": 0.75,
+      "intra_document_reasoning": 0.625,
+      "miscellaneous": 0.75,
+      "project_related": 0.4306,
+      "semantic": 0.2
+    },
+    "latency_ms_p50": 4222.695,
+    "latency_ms_p95": 4293.878000000001
+  }
+}
