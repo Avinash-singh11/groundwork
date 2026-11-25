@@ -38,7 +38,7 @@ def load_questions(slice_name: str) -> list[dict]:
     return sorted(rows, key=lambda r: r["question_id"])
 
 
-def make_retriever(name: str, db: Path):
+def make_retriever(name: str, db: Path, ef_search: int = 0):
     """Return search(question, k) -> list of doc_ids, best first. Add new retrievers here (R1+)."""
     if name == "keyword":
         from groundwork.retrieval.keyword import connect, search
@@ -51,7 +51,8 @@ def make_retriever(name: str, db: Path):
 
         enc, conn = Encoder(), connect()
         strategy, exact = name.split("-")[1], name.endswith("-exact")
-        return lambda q, k: [h["doc_id"] for h in search(conn, enc, q, k=k, strategy=strategy, exact=exact)]
+        return lambda q, k: [h["doc_id"] for h in search(conn, enc, q, k=k, strategy=strategy, exact=exact,
+                                                         ef_search=ef_search)]
     raise SystemExit(f"unknown retriever: {name}")
 
 
@@ -172,6 +173,7 @@ def main() -> None:
     ap.add_argument("--results-dir", default=str(ROOT / "results"))
     ap.add_argument("--k", type=int, default=max(KS))
     ap.add_argument("--hardware", default="", help="where latency is measured, e.g. 'Oracle VM A1.Flex 4 OCPU'")
+    ap.add_argument("--ef-search", type=int, default=0, help="vector retrievers: HNSW ef_search (0 = smallest safe)")
     args = ap.parse_args()
 
     results_dir = Path(args.results_dir)
@@ -181,7 +183,7 @@ def main() -> None:
         raise SystemExit(f"{run_dir} exists; results are never overwritten.")
 
     questions = load_questions(args.slice)
-    search = make_retriever(args.retriever, Path(args.db))
+    search = make_retriever(args.retriever, Path(args.db), args.ef_search)
     cfg = {
         "retriever": args.retriever,
         "slice": args.slice,
@@ -190,6 +192,8 @@ def main() -> None:
         "hardware": args.hardware or f"laptop CPU ({platform.processor() or platform.machine()})",
         "warmup_queries": WARMUP_QUERIES,
     }
+    if args.retriever.startswith("vector-"):
+        cfg["ef_search"] = min(1000, max(args.k * 5, args.ef_search or 100))  # the value search() actually sets
 
     warm_up(lambda q: search(q, args.k))
     per_q = []

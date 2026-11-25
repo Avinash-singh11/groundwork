@@ -60,7 +60,7 @@ def connect() -> psycopg.Connection:
 
 
 def search(conn: psycopg.Connection, enc: Encoder, question: str, k: int = 10, strategy: str = "fixed",
-           chunks_per_doc: int = 5, exact: bool = False) -> list[dict]:
+           chunks_per_doc: int = 5, exact: bool = False, ef_search: int = 0) -> list[dict]:
     """Top-k unique documents. Fetches k * chunks_per_doc nearest chunks (one doc often has several close
     chunks), then keeps each doc's best chunk. Distance = cosine distance (0 = same direction).
     exact=True turns the HNSW index off, so Postgres compares against every chunk: slow, but the true nearest
@@ -68,8 +68,9 @@ def search(conn: psycopg.Connection, enc: Encoder, question: str, k: int = 10, s
     n = k * chunks_per_doc
     vec = enc.encode_query(question)
     conn.execute(f"SET enable_indexscan = {'off' if exact else 'on'}")
-    # HNSW returns at most ef_search rows; it must be >= the number of chunks we ask for.
-    conn.execute(f"SET hnsw.ef_search = {min(1000, max(100, n))}")
+    # ef_search = how many candidates HNSW keeps while walking the graph. More = closer to exact search, but slower.
+    # It also caps the rows returned, so it must be >= n. pgvector allows up to 1000. 0 = the smallest safe value.
+    conn.execute(f"SET hnsw.ef_search = {min(1000, max(n, ef_search or 100))}")
     rows = conn.execute(
         f"SELECT d.doc_id, d.source_type, d.title, c.chunk_id, c.dist FROM ("
         f"  SELECT doc_row, chunk_id, embedding <=> %s AS dist FROM chunks_{strategy}"
