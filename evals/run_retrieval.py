@@ -45,12 +45,13 @@ def make_retriever(name: str, db: Path):
 
         conn = connect(db)
         return lambda q, k: [h["doc_id"] for h in search(conn, q, k=k)]
-    if name in ("vector-fixed", "vector-source"):  # R1 / R2: pgvector on the VM (latency includes query embedding)
+    # R1 / R2: pgvector on the VM (latency includes query embedding). "-exact" = no HNSW index (true neighbours).
+    if name in ("vector-fixed", "vector-source", "vector-fixed-exact", "vector-source-exact"):
         from groundwork.retrieval.vector import Encoder, connect, search
 
         enc, conn = Encoder(), connect()
-        strategy = name.split("-", 1)[1]
-        return lambda q, k: [h["doc_id"] for h in search(conn, enc, q, k=k, strategy=strategy)]
+        strategy, exact = name.split("-")[1], name.endswith("-exact")
+        return lambda q, k: [h["doc_id"] for h in search(conn, enc, q, k=k, strategy=strategy, exact=exact)]
     raise SystemExit(f"unknown retriever: {name}")
 
 
