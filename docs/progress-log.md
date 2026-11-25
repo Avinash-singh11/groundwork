@@ -5,6 +5,26 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-11-25 - Days 3-4 (chunker, Kaggle embed, Postgres+pgvector on Oracle, R1 vector-only done)
+
+- Done: chunker (fixed 400/50 + source-aware); Kaggle embed job (interactive session + publish to a private dataset);
+  Docker + Compose on the VM; Postgres 18/pgvector 0.8.7 compose; docs (511,962) and chunks_fixed (2,030,941) loaded;
+  HNSW built; ONNX query encoder; R1 eval, exact-search check, ef_search sweep, HNSW rebuild with ef_construction 200.
+- Files: backend/groundwork/ingest/{chunk.py,load_pg.py}, retrieval/vector.py, notebooks/kaggle_embed/{embed.py,prepare.py},
+  infra/{docker-compose.yml,db/init.sql,.env.example}, backend/requirements.txt, evals/run_retrieval.py.
+- Numbers (dev 100, Oracle VM): R1 recall@10 0.434, hit@10 0.511, p50 39.6 / p95 58.8 ms
+  (results/R1-vector-fixed-retrieval__20261125-060128). Exact (no index) 0.477, p50 4223 ms
+  (results/R1-vector-fixed-exact-retrieval__20261125-061149). ef_search 200/400/800: 0.423 each, p50 28.1/32.6/40.8 ms
+  (results/R1-vector-fixed-ef{200,400,800}-retrieval__20261125-0632*). ef_construction 200: 0.413 (ef 100), 0.423 (ef 400)
+  (results/R1-vector-fixed-efc200*__20261125-0708*, on the VM, NOT yet copied to the laptop). R0 BM25 is still 0.656.
+- Problems: Kaggle batch queue stuck for hours (fixed: interactive session). NUL bytes in 37 docs (stripped). HNSW build
+  failed on 2 GB /dev/shm (fixed: 10 GB). keyword.py shadows stdlib `keyword` (run with python -I). HNSW misses 5 dev
+  questions that exact search ranks #1-#8, even at ef 800 or ef_construction 200: cause unknown (dense-cluster guess).
+  First ef sweep ran on a cold cache after a reboot (deleted, rerun warm).
+- Waiting on owner: scp + commit the two efc200 runs, then VM cleanup (commands in the learning file, section 11); "go" for R2.
+- Next step: R2 = Kaggle source-aware embedding run (prepare.py --strategy source --limit 0, interactive T4 session),
+  then load chunks_source with ef_construction 200 and run R2 retrieval eval on the VM.
+
 ## 2026-11-23 - Day 2 done (R0 answer run saved, judge on Cerebras, warm-up added)
 
 - Done: judge provider set to Cerebras (gpt-oss-120b, free trial); gateway paces requests per model (5 RPM for the

@@ -34,6 +34,51 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `df -h /` (on the VM) | Shows disk size and use of the main disk | To check the 150 GB boot volume (shows 145G) |
 | `exit` (on the VM) | Leaves the VM, back to the laptop prompt | When done |
 | `yes` (at "Are you sure you want to continue connecting?") | Trusts the VM's host key and saves it in `known_hosts` | First SSH login only; if it appears again later, the VM changed or something is wrong |
+| `scp -i $HOME\.ssh\oracle_groundwork <local file> ubuntu@<ip>:<remote path>` | Copies a file laptop -> VM over SSH | Sending the Kaggle token to the VM |
+| `scp -i $HOME\.ssh\oracle_groundwork -r "ubuntu@<ip>:~/groundwork/results/<run folder>" results/` | Copies a folder VM -> laptop (`-r` = whole folder; `*` works inside the quotes) | After every eval run on the VM. Run it on the LAPTOP (prompt `PS C:\...>`), never on the VM |
+| `ssh ... ubuntu@<ip> "mkdir -p ~/.kaggle && chmod 700 ~/.kaggle"` | Runs one command on the VM without opening a shell | Quick one-off setup |
+| `chmod 600 <file>` / `chmod 700 <dir>` (VM) | Makes a file/folder readable only by you | Secrets such as the Kaggle token or infra/.env |
+| `sudo reboot` (VM) | Restarts the VM; Postgres comes back by itself (`restart: unless-stopped`) | When the login banner says "System restart required". After it, warm the cache before timing |
+| `sudo rm -rf results/<run folder>` (VM) | Deletes a folder the container wrote as root | VM cleanup after the run is committed from the laptop |
+| `git -C ~/groundwork pull` (VM) | Brings the newest code to the VM (`-C` = run git in that folder) | After every push from the laptop. The VM never commits |
+| `git restore results/leaderboard.md` (VM) | Throws away the VM's local edit of a tracked file | Before `git pull` when pull says "local changes would be overwritten" |
+| `until <check>; do sleep 30; done; <then>` (VM) | Repeats a check every 30 s, then runs the next command | Waiting for a long background job, e.g. grep the final log line |
+
+
+## Docker and Docker Compose (on the VM)
+| Command | What it does | When to use it |
+| --- | --- | --- |
+| `docker run hello-world` | Pulls a tiny image and runs it once | Check Docker works after install |
+| `docker run --rm -v ~/groundwork:/app -w /app python:3.12-slim sh -c "..."` | Throwaway container: `--rm` deletes it after, `-v host:container` shares a folder, `-w` sets the working folder | Running project scripts on the VM without installing Python there |
+| `... --network host --env-file infra/.env ...` | Container uses the VM's network (reaches Postgres on 127.0.0.1) and gets POSTGRES_PASSWORD from the file | Any script that talks to the database |
+| `docker run -d --name gw-load ...` | Runs in the background (`-d`) with a name; survives SSH drops | Jobs longer than a few minutes (loading, index builds) |
+| `docker logs -f gw-load` / `docker logs gw-load \| tail -3` | Follow the output live (Ctrl+C only stops watching) / print the last lines once | Checking a background job |
+| `docker ps` / `docker ps --filter name=gw-index` | Lists running containers and their status | Is it still running? Is the db `healthy`? |
+| `docker rm gw-load` | Removes a finished container so the name can be reused | After a `-d` job ends |
+| `docker stats --no-stream groundwork-db` | One snapshot of CPU, memory and disk I/O | Is a long job working or stuck? |
+| `cd ~/groundwork/infra && docker compose up -d` | Starts (or recreates after a config change) the services in docker-compose.yml; data stays in the volume | First start, and after editing the compose file |
+| `docker exec groundwork-db df -h /dev/shm` | Runs a command inside a running container | Check the shared-memory size (10G) |
+| `pip install -q kaggle==2.2.5 six` (inside a container) | Pinned Kaggle CLI plus its missing dependency | The newest kaggle release crashed with `No module named 'six'` |
+
+## Postgres + pgvector (psql inside the db container)
+| Command | What it does | When to use it |
+| --- | --- | --- |
+| `docker exec groundwork-db psql -U groundwork -c "\dt"` | Lists tables | After the first start: docs, chunks_fixed, chunks_source |
+| `docker exec groundwork-db psql -U groundwork -c "SELECT phase, tuples_done FROM pg_stat_progress_create_index;"` | Progress of a running CREATE INDEX (0 rows = finished) | During an HNSW build |
+| `docker exec groundwork-db psql -U groundwork -c "SELECT count(*), count(DISTINCT md5(text)) FROM chunks_fixed;"` | Counts rows and unique texts (md5 = text fingerprint) | Checking for duplicates |
+| `python -I backend/groundwork/ingest/load_pg.py docs\|chunks\|index --strategy fixed [--ef-construction 200 --rebuild]` | Loads docs, loads Kaggle chunks, builds indexes (refuses to load twice) | Setting up a chunk table |
+| `python -I backend/groundwork/retrieval/vector.py check --strategy fixed` | Re-embeds 20 stored chunks and compares with Kaggle's vectors (expect ~1.0) | After loading chunks |
+| `python -I backend/groundwork/retrieval/vector.py search --strategy fixed "question"` | Shows the top 10 documents for one question | Quick manual test |
+| `python -I evals/run_retrieval.py --run-id <id> --retriever vector-fixed[-exact] [--ef-search N] --hardware '<label>'` | Retrieval eval on the dev 100, saves a results folder | Every vector run (R1, R2) |
+
+## Kaggle CLI (laptop venv; on the VM inside a container)
+| Command | What it does | When to use it |
+| --- | --- | --- |
+| `.\.venv\Scripts\python.exe -I notebooks/kaggle_embed/prepare.py --user <user> --strategy fixed --limit 0` | Builds the code dataset and kernel folders with settings filled in | Before each embedding run |
+| `.\.venv\Scripts\kaggle.exe datasets create -p data/kaggle_build/code` (later `datasets version -p ... -m "msg"`) | Uploads our chunker code as a Kaggle dataset | When chunk.py changes |
+| `.\.venv\Scripts\kaggle.exe kernels push -p data/kaggle_build/kernel` | Uploads the notebook (then run it in the editor; the batch queue stalls) | Each embedding run |
+| `.\.venv\Scripts\kaggle.exe datasets status <user>/groundwork-chunks-fixed` / `datasets files ...` | Is the output dataset ready, and which files it has | After the Kaggle run publishes |
+| `kaggle datasets download <user>/groundwork-chunks-fixed -p /data/chunks-fixed --unzip` | Downloads and unzips the dataset (needs ~/.kaggle/access_token) | On the VM, before load_pg.py chunks |
 
 ## Project scripts (PowerShell on the laptop, from the repo folder)
 | Command | What it does | When to use it |
