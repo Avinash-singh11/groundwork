@@ -15,11 +15,12 @@ Tests on the laptop (fake search and model, no database): python -I -m pytest ba
 """
 import os
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any
 
+import anyio
 from fastapi import FastAPI, HTTPException
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, StringConstraints
@@ -143,10 +144,20 @@ def answer_events(svc: Services, question: str) -> Iterator[ServerSentEvent]:
                             "prompt": "answer.py SYSTEM_PROMPT (R0, no guardrails)",
                             "system_prompt_chars": len(SYSTEM_PROMPT)}) as gen:
             first_s = None
-            for piece in call:
-                if first_s is None:
-                    first_s = time.perf_counter() - t0
-                yield ServerSentEvent(event="token", data={"text": piece})
+            parts: list[str] = []
+            pieces = iter(call)
+            try:
+                for piece in pieces:
+                    if first_s is None:
+                        first_s = time.perf_counter() - t0
+                    parts.append(piece)
+                    yield ServerSentEvent(event="token", data={"text": piece})
+            except GeneratorExit:  # client gone mid-answer: keep what the user did see, for debugging
+                gen.update(output="".join(parts), level="WARNING", status_message="client disconnected mid-answer",
+                           completion_start_time=call.first_token_at)
+                raise
+            finally:
+                pieces.close()  # stop reading the model's stream
             res = call.result
             gen.update(output=res.text, completion_start_time=call.first_token_at,
                        # Langfuse buckets must not overlap: "input" = uncached input only.
@@ -195,13 +206,35 @@ def create_app(services: Services | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail=f"database unreachable ({type(e).__name__})")
         return {"status": "ok"}
 
-    # A plain `def` generator: FastAPI runs each step in a worker thread, so the blocking database, encoder and
-    # model calls never stall the server's event loop. FastAPI also sends keep-alive comments while it waits.
+    # FastAPI sends keep-alive comments while we wait; drive_in_thread keeps blocking work off the event loop.
     @app.post("/api/ask", response_class=EventSourceResponse)
-    def ask(req: AskRequest) -> Iterator[ServerSentEvent]:
-        yield from answer_events(app.state.svc, req.question)
+    async def ask(req: AskRequest) -> AsyncIterator[ServerSentEvent]:
+        async for event in drive_in_thread(answer_events(app.state.svc, req.question)):
+            yield event
 
     return app
+
+
+_END = object()
+
+
+async def drive_in_thread(gen: Iterator) -> AsyncIterator:
+    """Run a blocking generator one step at a time in a worker thread and hand its items to async code.
+
+    Why not let FastAPI iterate a plain `def` generator: when the client disconnects, FastAPI cancels the task
+    reading the stream, and a sync generator is then left paused, never closed, so its trace is never ended or sent
+    (seen on the VM 2026-11-29: the cut-off request's trace had only its retrieval steps). Here the cancellation
+    arrives at our `await`, and `finally` closes the generator: its GeneratorExit handler marks the trace
+    "client disconnected" and every step is ended. The step running at that moment finishes first (anyio waits
+    for the thread), so close() never hits a generator that is still executing."""
+    try:
+        while True:
+            item = await anyio.to_thread.run_sync(next, gen, _END)
+            if item is _END:
+                return
+            yield item
+    finally:
+        gen.close()
 
 
 app = create_app()

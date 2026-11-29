@@ -6,14 +6,16 @@ Run: python -I -m pytest backend/tests -q
 """
 import json
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # backend/, so `groundwork` imports under python -I
-from groundwork.api.main import Services, create_app  # noqa: E402
+from groundwork.api.main import Services, answer_events, create_app, drive_in_thread  # noqa: E402
 from groundwork.llm.gateway import LLMResult  # noqa: E402
 from groundwork.observability.tracing import step  # noqa: E402
 
@@ -75,12 +77,17 @@ def fake_retrieve(question, parent):
     return hits, docs
 
 
-def make_client(pieces=None, fail=False, retrieve=fake_retrieve):
+def make_services(pieces=None, fail=False, retrieve=fake_retrieve):
     lf = FakeLangfuse()
     pieces = pieces if pieces is not None else ["The rollback ", f"uses perf-canary [{DOC_A}] ", f"[{NOT_GIVEN}]."]
     svc = Services(langfuse=lf, retrieve=retrieve, stream=lambda msgs: FakeStream(pieces, fail),
                    trace_url=lambda tid: f"https://langfuse.example/traces/{tid}", health=lambda: None,
                    config={"retriever": "hybrid-fixed", "k": 10})
+    return svc, lf
+
+
+def make_client(pieces=None, fail=False, retrieve=fake_retrieve):
+    svc, lf = make_services(pieces, fail, retrieve)
     return TestClient(create_app(svc)), lf
 
 
@@ -172,3 +179,38 @@ def test_health():
     client, _ = make_client()
     with client:
         assert client.get("/api/health").json() == {"status": "ok"}
+
+
+def test_client_disconnect_mid_answer_ends_every_step():
+    """Closing the event generator = what drive_in_thread does when the client goes away."""
+    svc, lf = make_services()
+    events = answer_events(svc, "How do we roll back perf-canary?")
+    assert next(events).event == "sources"
+    assert next(events).data == {"text": "The rollback "}
+    events.close()
+    root = next(o for o in lf.log if o.parent is None)
+    gen = next(o for o in lf.log if o.name == "generate-answer")
+    assert root.fields["level"] == "WARNING" and "disconnected" in root.fields["status_message"]
+    assert gen.fields["level"] == "WARNING" and gen.fields["output"] == "The rollback "  # what the user saw
+    assert all(o.ended for o in lf.log)
+
+
+def test_drive_in_thread_closes_the_generator_when_cancelled():
+    """A disconnect cancels the task reading the stream; the blocking generator must still be closed."""
+    closed, seen = [], []
+
+    def slow():
+        try:
+            for i in range(1000):
+                time.sleep(0.01)
+                yield i
+        finally:
+            closed.append(True)
+
+    async def read_until_cancelled():
+        with anyio.move_on_after(0.2):  # cancels the loop below, like FastAPI does on disconnect
+            async for item in drive_in_thread(slow()):
+                seen.append(item)
+
+    anyio.run(read_until_cancelled)
+    assert 0 < len(seen) < 1000 and closed == [True]
