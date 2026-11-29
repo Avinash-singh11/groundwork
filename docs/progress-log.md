@@ -5,6 +5,22 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-11-29 - Day 5 (calendar Day 8): R4 reranker built and measured; live link stays on R3 hybrid
+
+- Done: cross-encoder reranker over hybrid top N (title + best fixed chunk per doc, ONNX on the VM CPU); v2-m3 exported to
+  ONNX (parity 4.65e-06); int8 dynamic quantization; speed bench; 9 dev-100 runs; MiniLM tried for the live link. Pushed (dd21ca7..0270c73).
+- Files: backend/groundwork/retrieval/{rerank,export_reranker,quantize_reranker}.py (new), vector.py, hybrid.py (qvec reuse),
+  backend/requirements-export.txt (new), evals/run_retrieval.py (rerank retriever, stage timings, KS up to 50), results/R4-* (9).
+- Numbers (dev 100, recall@10 / p50): pool k50 recall@50 0.810, @10 0.670 (results/R4-pool-hybrid-fixed-k50-retrieval__20261129-051829);
+  official R4 = v2-m3 int8 c50 0.717 / 44,156 ms (results/R4-rerank-bge-reranker-v2-m3-int8-c50-retrieval__20261129-082233);
+  v2-m3 fp32 0.689 / 124,658 ms; base fp32 0.699 / 36,253 ms; base int8 c50 0.702 / 14,247 ms; base int8 c20 0.685 / 5,796 ms;
+  MiniLM int8 c30 0.659 / 1,701 ms, int8 c50 0.648, fp32 c50 0.657 (all results/R4-rerank-*__20261129-*). R3 = 0.670.
+- Problems: VM ARM CPU is compute-bound; no reranker that helps fits a 2 s budget. MiniLM (MS MARCO) fits but hurts recall.
+  Contended timing (two jobs at once) wasted one run; scp twice run on the VM side.
+- Decided: official R4 row = v2-m3 int8 c50; live link serves R3 hybrid without a reranker (owner "go").
+- Waiting on owner: commit the wrap files.
+- Next step: Day 5 rest: FastAPI SSE streaming endpoint over hybrid search + Langfuse tracing: explain the design first, wait for "go".
+
 ## 2026-11-28 - Day 4 cont. (calendar Days 6-7): R2 source-aware embedding, load, evals; chunking decided (fixed)
 
 - Done: R2 embedding ran on Kaggle (editor, T4, queue 5): 2,452,799 chunks, 383.6 chunks/s, 6,483 s -> dataset
