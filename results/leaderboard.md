@@ -18,3 +18,9 @@ Retrieval recall@10 scores the retriever alone. Latency is per question, where t
 | R3-bm25-pg-retrieval__20261125-093614 | dev | n/a | n/a | n/a | n/a | 0.679 | 31.5 | 40.9 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R3-hybrid-fixed-retrieval__20261125-093617 | dev | n/a | n/a | n/a | n/a | 0.670 | 126.9 | 195.0 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R3-hybrid-source-retrieval__20261128-062706 | dev | n/a | n/a | n/a | n/a | 0.648 | 121.5 | 204.2 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R4-pool-hybrid-fixed-k50-retrieval__20261129-051829 | dev | n/a | n/a | n/a | n/a | 0.670 | 79.3 | 98.1 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R4-rerank-bge-reranker-base-c50-retrieval__20261129-131249 | dev | n/a | n/a | n/a | n/a | 0.699 | 36253.0 | 36906.4 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R4-rerank-bge-reranker-base-int8-c20-retrieval__20261129-074755 | dev | n/a | n/a | n/a | n/a | 0.685 | 5796.3 | 5879.0 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R4-rerank-bge-reranker-base-int8-c50-retrieval__20261129-075801 | dev | n/a | n/a | n/a | n/a | 0.702 | 14246.9 | 14460.3 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R4-rerank-bge-reranker-v2-m3-c50-retrieval__20261129-093823 | dev | n/a | n/a | n/a | n/a | 0.689 | 124658.1 | 127033.8 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R4-rerank-bge-reranker-v2-m3-int8-c50-retrieval__20261129-082233 | dev | n/a | n/a | n/a | n/a | 0.717 | 44156.1 | 44621.3 | Oracle VM A1.Flex 4 OCPU (ARM) |

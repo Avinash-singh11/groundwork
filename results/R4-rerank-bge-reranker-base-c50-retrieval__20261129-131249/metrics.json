@@ -1,0 +1,49 @@
+{
+  "run_folder": "R4-rerank-bge-reranker-base-c50-retrieval__20261129-131249",
+  "config": {
+    "retriever": "hybrid-fixed-rerank",
+    "slice": "dev",
+    "k": 20,
+    "db": "postgres (Oracle VM)",
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+    "warmup_queries": 5,
+    "fusion": "rrf",
+    "rrf_k": 60,
+    "depth_per_list": 50,
+    "ef_search": 250,
+    "rerank_model": "BAAI/bge-reranker-base@2cfc18c9",
+    "rerank_precision": "fp32",
+    "rerank_runtime": "onnxruntime CPU",
+    "candidates": 50,
+    "rerank_text": "title + best fixed chunk (closest stored vector)",
+    "rerank_max_length": 512,
+    "rerank_batch": 8
+  },
+  "metrics": {
+    "n_questions": 100,
+    "n_with_expected_docs": 94,
+    "n_no_expected_docs": 6,
+    "recall@5": 0.6326832151300237,
+    "recall@10": 0.6991725768321514,
+    "recall@20": 0.7553191489361702,
+    "hit@10": 0.7659574468085106,
+    "recall@10_by_type": {
+      "basic": 0.8857,
+      "completeness": 0.4444,
+      "conflicting_info": 0.75,
+      "constrained": 0.75,
+      "intra_document_reasoning": 1.0,
+      "miscellaneous": 1.0,
+      "project_related": 0.5556,
+      "semantic": 0.36
+    },
+    "retrieve_ms_p50": 102.195,
+    "retrieve_ms_p95": 120.65149999999998,
+    "passages_ms_p50": 10.9,
+    "passages_ms_p95": 14.6025,
+    "rerank_ms_p50": 36138.96,
+    "rerank_ms_p95": 36786.44,
+    "latency_ms_p50": 36252.99,
+    "latency_ms_p95": 36906.3705
+  }
+}

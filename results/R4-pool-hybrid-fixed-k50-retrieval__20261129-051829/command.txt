@@ -1,0 +1,1 @@
+python evals/run_retrieval.py --run-id R4-pool-hybrid-fixed-k50-retrieval --retriever hybrid-fixed --k 50 --hardware Oracle VM A1.Flex 4 OCPU (ARM)
