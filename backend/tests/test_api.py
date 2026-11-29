@@ -70,8 +70,10 @@ class FakeStream:
 def fake_retrieve(question, parent):
     with step(parent, "search-bm25", "retriever", input=question):
         pass
-    hits = [{"doc_id": DOC_A, "source_type": "slack", "title": "A", "score": 0.03, "bm25_rank": 1, "vector_rank": 2},
-            {"doc_id": DOC_B, "source_type": "gmail", "title": "B", "score": 0.02, "bm25_rank": None, "vector_rank": 1}]
+    hits = [{"doc_id": DOC_A, "source_type": "slack", "title": "A", "score": 0.03, "bm25_rank": 1, "vector_rank": 2,
+             "snippet": "roll back perf-canary with the deploy tool"},
+            {"doc_id": DOC_B, "source_type": "gmail", "title": "B", "score": 0.02, "bm25_rank": None, "vector_rank": 1,
+             "snippet": "canary notes"}]
     docs = [{"doc_id": h["doc_id"], "source_type": h["source_type"], "title": h["title"], "content": "text"}
             for h in hits]
     return hits, docs
@@ -119,6 +121,7 @@ def test_event_order_and_fields():
     assert names[0] == "sources" and names[-1] == "done"
     assert names[1:-1] == ["token"] * 3
     assert [d["doc_id"] for d in events[0][1]["documents"]] == [DOC_A, DOC_B]
+    assert all(d["snippet"] for d in events[0][1]["documents"])  # the UI's source cards show this quote
     assert "".join(d["text"] for e, d in events if e == "token").startswith("The rollback")
     done = events[-1][1]
     assert done["document_ids"] == [DOC_A]  # NOT_GIVEN was never retrieved, so it is dropped

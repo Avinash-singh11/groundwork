@@ -1,7 +1,8 @@
 """Groundwork API: answers a question over the 512K documents and streams the answer with Server-Sent Events (SSE).
 
   POST /api/ask      {"question": "..."}  ->  text/event-stream of events:
-      sources  the 10 retrieved documents (id, source, title, BM25 rank, vector rank), sent before any answer text
+      sources  the 10 retrieved documents (id, source, title, BM25 rank, vector rank, snippet = ~300-character
+               quote from the doc's best-matching chunk), sent before any answer text
       token    one piece of answer text, as the model writes it
       done     cited doc ids, timings (retrieve, TTFT, total), tokens, list-price cost, Langfuse trace link
       error    a short message; the stream then ends
@@ -58,7 +59,7 @@ def build_services() -> Services:
     from pgvector.psycopg import register_vector
     from psycopg_pool import ConnectionPool
 
-    from groundwork.retrieval import bm25_pg, hybrid, vector
+    from groundwork.retrieval import bm25_pg, hybrid, snippet, vector
 
     lf = make_client()
     # The trace link needs the Langfuse project id: one network lookup, cached by the client. Doing it here keeps it
@@ -99,6 +100,12 @@ def build_services() -> Services:
                 docs = hybrid.fetch_docs(conn, [h["doc_id"] for h in hits])
                 obs.update(output=[{"doc_id": d["doc_id"], "source_type": d["source_type"], "title": d["title"],
                                     "chars": len(d["content"])} for d in docs])
+            with step(parent, "select-snippets", "span", input=[h["doc_id"] for h in hits]) as obs:
+                chunks = snippet.best_chunks(conn, qvec, [h["doc_id"] for h in hits], STRATEGY)
+                for h in hits:  # display text for the UI's source cards; the model still reads the full docs
+                    h["snippet"] = snippet.make_snippet(chunks.get(h["doc_id"], ""), question)
+                obs.update(output=[{"doc_id": h["doc_id"], "snippet": h["snippet"]} for h in hits],
+                           metadata={"width": snippet.WIDTH})
         return hits, docs
 
     def health() -> None:
