@@ -210,7 +210,7 @@ def main() -> None:
     ap.add_argument("--hardware", default="", help="where latency is measured, e.g. 'Oracle VM A1.Flex 4 OCPU'")
     ap.add_argument("--ef-search", type=int, default=0, help="vector retrievers: HNSW ef_search (0 = smallest safe)")
     ap.add_argument("--depth", type=int, default=50, help="hybrid: candidates from each list before RRF")
-    ap.add_argument("--rerank-model", default="", help="rerank: bge-reranker-v2-m3 (default), bge-reranker-base, or either + '-int8'")
+    ap.add_argument("--rerank-model", default="", help="rerank: bge-reranker-v2-m3 (default), bge-reranker-base, ms-marco-MiniLM-L6-v2; any + '-int8'")
     ap.add_argument("--candidates", type=int, default=50, help="rerank: hybrid top-N documents to re-score")
     args = ap.parse_args()
     KS = [k for k in ALL_KS if k <= args.k]

@@ -38,7 +38,7 @@ def main() -> None:
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", choices=[m for m in MODELS if not m.endswith("-int8")], action="append")
-    names = ap.parse_args().model or ["bge-reranker-base", "bge-reranker-v2-m3"]
+    names = ap.parse_args().model or ["bge-reranker-base", "bge-reranker-v2-m3", "ms-marco-MiniLM-L6-v2"]
     for name in names:
         src, dst = fp32_path(name), MODELS[f"{name}-int8"]["local_onnx"]
         if dst.exists():

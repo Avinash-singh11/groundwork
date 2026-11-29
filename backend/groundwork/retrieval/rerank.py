@@ -14,6 +14,7 @@ The chunk vectors are already in Postgres, so this is one small SQL query, not e
 Models (ONNX on the CPU, same runtime as the query encoder):
   bge-reranker-v2-m3  568M, 24 layers. BAAI ships no ONNX file: export it once with export_reranker.py.
   bge-reranker-base   278M, 12 layers. BAAI ships onnx/model.onnx in the model repo.
+  ms-marco-MiniLM-L6-v2  22M, 6 layers, BERT (not bge): the small, fast candidate for the live link.
   <name>-int8         the same model with int8 weights (quantize_reranker.py), for CPU speed.
 
 Usage (on the VM, POSTGRES_PASSWORD in the environment):
@@ -43,6 +44,11 @@ MODELS = {
     "bge-reranker-base": {"repo": "BAAI/bge-reranker-base",
                           "revision": "2cfc18c9415c912f9d8155881c133215df768a70",
                           "repo_onnx": "onnx/model.onnx"},
+    # Live-link candidate (approved 2026-11-29): not bge. 6 layers x 384 wide (~11M weights outside the vocabulary
+    # table vs ~85M for bge-base), trained on MS MARCO web-search pairs. Apache-2.0. The bge runs stay the R4 result.
+    "ms-marco-MiniLM-L6-v2": {"repo": "cross-encoder/ms-marco-MiniLM-L6-v2",
+                              "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+                              "repo_onnx": "onnx/model.onnx"},
 }
 # int8 versions (quantize_reranker.py): same weights stored as 8-bit integers, same tokenizer, for CPU speed.
 for _name in list(MODELS):
@@ -63,9 +69,11 @@ class Reranker:
         spec = MODELS[name]
         self.name, self.batch = name, batch
         self.tok = Tokenizer.from_file(hf_hub_download(spec["repo"], "tokenizer.json", revision=spec["revision"]))
-        # Pair encoding: <s> question </s></s> passage </s>. longest_first trims the longer side (the passage).
+        # Pair encoding, from the tokenizer's own template: bge (XLM-R) <s> question </s></s> passage </s>,
+        # MiniLM (BERT) [CLS] question [SEP] passage [SEP]. longest_first trims the longer side (the passage).
         self.tok.enable_truncation(max_length, strategy="longest_first")
-        self.tok.enable_padding(pad_id=self.tok.token_to_id("<pad>"), pad_token="<pad>")
+        pad = "<pad>" if self.tok.token_to_id("<pad>") is not None else "[PAD]"
+        self.tok.enable_padding(pad_id=self.tok.token_to_id(pad), pad_token=pad)
         if "local_onnx" in spec:
             path = spec["local_onnx"]
             if not path.exists():
@@ -86,7 +94,9 @@ class Reranker:
             enc = self.tok.encode_batch([(question, passages[i]) for i in idx])
             self.last_lengths += [sum(e.attention_mask) for e in enc]
             feeds = {"input_ids": np.array([e.ids for e in enc], dtype=np.int64),
-                     "attention_mask": np.array([e.attention_mask for e in enc], dtype=np.int64)}
+                     "attention_mask": np.array([e.attention_mask for e in enc], dtype=np.int64),
+                     # BERT models also take which segment each token is in (0 = question, 1 = passage)
+                     "token_type_ids": np.array([e.type_ids for e in enc], dtype=np.int64)}
             logits = self.sess.run(None, {k: v for k, v in feeds.items() if k in self.inputs})[0]
             for i, s in zip(idx, logits[:, 0]):
                 out[i] = float(s)
