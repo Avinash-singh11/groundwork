@@ -1,0 +1,64 @@
+import { SSEParser } from "./sse";
+import type { Done, Source } from "./types";
+
+// Empty in dev: the browser calls /api/* on the Next.js server, which forwards it (next.config.ts).
+// Day 7 (Vercel): the public HTTPS API.
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+
+export interface AskHandlers {
+  onSources: (documents: Source[], retrieveMs: number) => void;
+  onToken: (text: string) => void;
+  onDone: (done: Done) => void;
+  onError: (message: string, traceUrl: string | null) => void;
+}
+
+/** A failure before or outside the stream (network, HTTP status, stream cut). The message is shown to the user. */
+export class AskError extends Error {}
+
+/** POST the question and call the handlers as each SSE event arrives. Resolves when the stream ends. */
+export async function ask(question: string, handlers: AskHandlers, signal: AbortSignal): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/ask`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify({ question }),
+      signal,
+    });
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw new AskError("Can't reach the API. Is the backend (or the SSH tunnel to it) running?");
+  }
+  if (res.status === 422) throw new AskError("A question must be 1 to 2,000 characters.");
+  if (!res.ok || !res.body) throw new AskError(`The API answered HTTP ${res.status}.`);
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const parser = new SSEParser();
+  let finished = false;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    for (const ev of parser.feed(value)) {
+      const data = JSON.parse(ev.data);
+      if (ev.event === "sources") handlers.onSources(data.documents, data.retrieve_ms);
+      else if (ev.event === "token") handlers.onToken(data.text);
+      else if (ev.event === "done") {
+        finished = true;
+        handlers.onDone(data as Done);
+      } else if (ev.event === "error") {
+        finished = true;
+        handlers.onError(data.message, data.trace_url ?? null);
+      }
+    }
+  }
+  if (!finished) throw new AskError("The answer stream ended early.");
+}
+
+export async function checkHealth(signal?: AbortSignal): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/api/health`, { signal, cache: "no-store" });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
