@@ -33,9 +33,9 @@ def rrf(ranked_lists: list[list[str]], rrf_k: int = RRF_K) -> list[tuple[str, fl
 
 
 def search(conn: psycopg.Connection, enc: vector.Encoder, question: str, k: int = 10, strategy: str = "fixed",
-           depth: int = DEPTH, rrf_k: int = RRF_K, ef_search: int = 0) -> list[dict]:
+           depth: int = DEPTH, rrf_k: int = RRF_K, ef_search: int = 0, qvec=None) -> list[dict]:
     kw = bm25_pg.search(conn, question, k=depth)
-    vec = vector.search(conn, enc, question, k=depth, strategy=strategy, ef_search=ef_search)
+    vec = vector.search(conn, enc, question, k=depth, strategy=strategy, ef_search=ef_search, qvec=qvec)
     info = {h["doc_id"]: h for h in vec}
     info.update({h["doc_id"]: h for h in kw})
     kw_rank = {h["doc_id"]: i for i, h in enumerate(kw, 1)}

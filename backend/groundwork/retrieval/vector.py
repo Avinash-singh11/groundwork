@@ -60,13 +60,15 @@ def connect() -> psycopg.Connection:
 
 
 def search(conn: psycopg.Connection, enc: Encoder, question: str, k: int = 10, strategy: str = "fixed",
-           chunks_per_doc: int = 5, exact: bool = False, ef_search: int = 0) -> list[dict]:
+           chunks_per_doc: int = 5, exact: bool = False, ef_search: int = 0,
+           qvec: np.ndarray | None = None) -> list[dict]:
     """Top-k unique documents. Fetches k * chunks_per_doc nearest chunks (one doc often has several close
     chunks), then keeps each doc's best chunk. Distance = cosine distance (0 = same direction).
     exact=True turns the HNSW index off, so Postgres compares against every chunk: slow, but the true nearest
-    neighbours. Used once to measure how much recall the approximate index loses."""
+    neighbours. Used once to measure how much recall the approximate index loses.
+    qvec = an already computed query vector (the reranker reuses it), so the question is embedded only once."""
     n = k * chunks_per_doc
-    vec = enc.encode_query(question)
+    vec = qvec if qvec is not None else enc.encode_query(question)
     conn.execute(f"SET enable_indexscan = {'off' if exact else 'on'}")
     # ef_search = how many candidates HNSW keeps while walking the graph. More = closer to exact search, but slower.
     # It also caps the rows returned, so it must be >= n. pgvector allows up to 1000. 0 = the smallest safe value.

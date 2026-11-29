@@ -25,7 +25,8 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 QUESTIONS = ROOT / "data/EnterpriseRAG-Bench/data/questions/test.parquet"
 DEV_SLICE = ROOT / "evals/dev_slice_100.json"
-KS = (5, 10, 20)
+ALL_KS = (5, 10, 20, 30, 50)  # recall@30/50 show the candidate pool a reranker can re-order (R4)
+KS = [k for k in ALL_KS if k <= 20]  # replaced in main() by every value <= --k
 
 
 def load_questions(slice_name: str) -> list[dict]:
@@ -38,8 +39,10 @@ def load_questions(slice_name: str) -> list[dict]:
     return sorted(rows, key=lambda r: r["question_id"])
 
 
-def make_retriever(name: str, db: Path, ef_search: int = 0, depth: int = 50):
-    """Return search(question, k) -> list of doc_ids, best first. Add new retrievers here (R1+)."""
+def make_retriever(name: str, db: Path, ef_search: int = 0, depth: int = 50, rerank_model: str = "",
+                   candidates: int = 50, stages: dict | None = None):
+    """Return search(question, k) -> list of doc_ids, best first. Add new retrievers here (R1+).
+    stages (rerank only): filled with per-stage ms after each search."""
     if name == "keyword":
         from groundwork.retrieval.keyword import connect, search
 
@@ -69,6 +72,15 @@ def make_retriever(name: str, db: Path, ef_search: int = 0, depth: int = 50):
         strategy = name.split("-")[1]
         return lambda q, k: [h["doc_id"] for h in hybrid.search(conn, enc, q, k=k, strategy=strategy,
                                                                  depth=max(depth, k), ef_search=ef_search)]
+    # R4: hybrid-fixed top `candidates` re-scored by a cross-encoder (title + best chunk per doc).
+    if name == "hybrid-fixed-rerank":
+        from groundwork.retrieval import rerank
+        from groundwork.retrieval.vector import Encoder, connect
+
+        enc, conn, rr = Encoder(), connect(), rerank.Reranker(rerank_model or rerank.DEFAULT_MODEL)
+        return lambda q, k: [h["doc_id"] for h in rerank.search(conn, enc, rr, q, k=max(k, candidates),
+                                                                candidates=candidates, depth=depth,
+                                                                ef_search=ef_search, timings=stages)][:k]
     raise SystemExit(f"unknown retriever: {name}")
 
 
@@ -121,6 +133,10 @@ def aggregate(per_q: list[dict]) -> dict:
     for q in scored:
         by_type[q["question_type"]].append(q["recall@10"])
     m["recall@10_by_type"] = {t: round(mean(v), 4) for t, v in sorted(by_type.items())}
+    for stage in ("retrieve_ms", "passages_ms", "rerank_ms"):
+        vals = [q["stages"][stage] for q in per_q if "stages" in q]
+        if vals:
+            m[f"{stage}_p50"], m[f"{stage}_p95"] = percentile(vals, 50), percentile(vals, 95)
     lat = [q["latency_ms"] for q in per_q]
     m["latency_ms_p50"] = percentile(lat, 50)
     m["latency_ms_p95"] = percentile(lat, 95)
@@ -145,6 +161,8 @@ def write_summary(path: Path, run_id: str, cfg: dict, m: dict) -> None:
         f"| hit@10 (any expected doc in top 10) | {fmt(m['hit@10'])} |",
         f"| search latency p50 (ms) | {fmt(m['latency_ms_p50'], 1)} |",
         f"| search latency p95 (ms) | {fmt(m['latency_ms_p95'], 1)} |",
+        *[f"| {s.replace('_ms', '')} stage p50 / p95 (ms) | {fmt(m[s + '_ms_p50'], 1)} / {fmt(m[s + '_ms_p95'], 1)} |"
+          for s in ("retrieve", "passages", "rerank") if s + "_ms_p50" in m],
         "",
         "## recall@10 by question type",
         "",
@@ -181,17 +199,21 @@ def write_leaderboard(results_dir: Path) -> None:
 
 
 def main() -> None:
+    global KS
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-id", required=True, help="short name, e.g. R0-bm25-retrieval")
     ap.add_argument("--retriever", default="keyword")
     ap.add_argument("--slice", choices=["dev", "full"], default="dev")
     ap.add_argument("--db", default=str(ROOT / "data/index/keyword.sqlite"))
     ap.add_argument("--results-dir", default=str(ROOT / "results"))
-    ap.add_argument("--k", type=int, default=max(KS))
+    ap.add_argument("--k", type=int, default=20, help="documents kept per question; recall@ every value <= k")
     ap.add_argument("--hardware", default="", help="where latency is measured, e.g. 'Oracle VM A1.Flex 4 OCPU'")
     ap.add_argument("--ef-search", type=int, default=0, help="vector retrievers: HNSW ef_search (0 = smallest safe)")
     ap.add_argument("--depth", type=int, default=50, help="hybrid: candidates from each list before RRF")
+    ap.add_argument("--rerank-model", default="", help="rerank: bge-reranker-v2-m3 (default) or bge-reranker-base")
+    ap.add_argument("--candidates", type=int, default=50, help="rerank: hybrid top-N documents to re-score")
     args = ap.parse_args()
+    KS = [k for k in ALL_KS if k <= args.k]
 
     results_dir = Path(args.results_dir)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
@@ -200,7 +222,9 @@ def main() -> None:
         raise SystemExit(f"{run_dir} exists; results are never overwritten.")
 
     questions = load_questions(args.slice)
-    search = make_retriever(args.retriever, Path(args.db), args.ef_search, args.depth)
+    stages: dict = {}
+    search = make_retriever(args.retriever, Path(args.db), args.ef_search, args.depth, args.rerank_model,
+                            args.candidates, stages)
     cfg = {
         "retriever": args.retriever,
         "slice": args.slice,
@@ -214,9 +238,19 @@ def main() -> None:
     if args.retriever.startswith("hybrid-"):
         from groundwork.retrieval.hybrid import RRF_K
 
-        depth = max(args.depth, args.k)
+        depth = max(args.depth, args.k, args.candidates if args.retriever.endswith("-rerank") else 0)
         cfg.update({"fusion": "rrf", "rrf_k": RRF_K, "depth_per_list": depth,
                     "ef_search": min(1000, max(depth * 5, args.ef_search or 100))})
+    if args.retriever.endswith("-rerank"):
+        from groundwork.retrieval import rerank
+
+        name = args.rerank_model or rerank.DEFAULT_MODEL
+        cfg.update({"rerank_model": f"{rerank.MODELS[name]['repo']}@{rerank.MODELS[name]['revision'][:8]}",
+                    "rerank_runtime": "onnxruntime CPU", "candidates": args.candidates,
+                    "rerank_text": "title + best fixed chunk (closest stored vector)",
+                    "rerank_max_length": rerank.MAX_LENGTH, "rerank_batch": rerank.BATCH})
+    if not args.retriever.startswith(("keyword",)):
+        cfg["db"] = "postgres (Oracle VM)"
 
     warm_up(lambda q: search(q, args.k))
     per_q = []
@@ -232,6 +266,8 @@ def main() -> None:
             "latency_ms": round(latency, 2),
             **score_question(q["expected_doc_ids"], retrieved),
         }
+        if stages:
+            rec["stages"] = {k: round(v, 2) for k, v in stages.items()}
         per_q.append(rec)
         if i % 25 == 0 or i == len(questions):
             print(f"{i}/{len(questions)} questions", flush=True)

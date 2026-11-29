@@ -1,0 +1,6 @@
+# One-time ONNX export of the reranker (export_reranker.py), in a throwaway container. Not needed at query time.
+# torch comes from PyTorch's CPU-only index (installed first, see the export command), so no CUDA libraries.
+-r requirements.txt
+transformers==5.23.0
+onnx==1.23.2
+onnxscript==0.7.2
