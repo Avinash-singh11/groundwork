@@ -5,6 +5,20 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-11-29 (evening) - Day 5 rest (calendar Day 8): FastAPI SSE streaming API + Langfuse tracing, live on the VM
+
+- Done: POST /api/ask streams sources -> token* -> done/error over R3 hybrid-fixed + the R0 prompt (Gemini); GET /api/health;
+  one Langfuse trace per question (retrieval steps, generation with tokens, cached tokens, list cost, TTFT); backend Docker
+  service on 127.0.0.1:8000. Fixed on the VM: first-request project lookup moved to startup, cached-token buckets, disconnect
+  left traces unended (async endpoint now closes the generator). Pushed 2dbf226, 968c7aa, d5855f9.
+- Files: backend/groundwork/api/main.py, observability/tracing.py (new); llm/gateway.py (Stream), llm/answer.py, retrieval/hybrid.py
+  (fuse, fetch_docs); backend/Dockerfile, .dockerignore, requirements(-dev).txt, infra/docker-compose.yml, backend/tests/test_api.py (10 tests).
+- Numbers: none from results/ (not a ladder run). Smoke only: warm retrieve 58.7-96.6 ms, TTFT 0.93-1.17 s.
+- Problems: laptop Smart App Control now blocks litellm's native DLL (worked on Nov 23): no LiteLLM on the laptop, so answer
+  evals and full tests run on the VM. Requests right after a restart get "connection reset" until startup completes.
+- Waiting on owner: commit the wrap files; say if docs/imp_results.txt is committed or ignored.
+- Next step: Day 6 frontend (Next.js chat UI consuming /api/ask SSE, sources + citations, trace link): explain design, wait for "go".
+
 ## 2026-11-29 - Day 5 (calendar Day 8): R4 reranker built and measured; live link stays on R3 hybrid
 
 - Done: cross-encoder reranker over hybrid top N (title + best fixed chunk per doc, ONNX on the VM CPU); v2-m3 exported to
