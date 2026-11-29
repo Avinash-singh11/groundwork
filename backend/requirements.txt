@@ -8,3 +8,11 @@ tokenizers==0.23.3
 # Day 4: query embedding for vector search (bge-small ONNX on CPU)
 onnxruntime==1.32.0
 huggingface_hub==1.33.0
+# Day 5: the API (FastAPI + SSE streaming), model gateway and Langfuse tracing
+fastapi==0.165.0
+uvicorn==0.55.0
+psycopg-pool==3.3.3
+litellm==1.110.2
+PyYAML==6.0.3
+python-dotenv==1.2.4
+langfuse==5.2.0

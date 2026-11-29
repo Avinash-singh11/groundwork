@@ -25,13 +25,22 @@ def format_docs(docs: list[dict]) -> str:
     )
 
 
+def build_messages(question: str, docs: list[dict]) -> list[dict]:
+    """The exact chat messages the answer model sees (shared by the eval and the streaming API)."""
+    user = f"Documents:\n\n{format_docs(docs)}\n\nQuestion: {question}"
+    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+
+
+def cited_ids(text: str, docs: list[dict]) -> list[str]:
+    """Doc ids cited in the answer, in first-cited order, keeping only ids of documents the model was given."""
+    allowed = {d["doc_id"] for d in docs}
+    return list(dict.fromkeys(i for i in DOC_ID_RE.findall(text) if i in allowed))
+
+
 def answer(question: str, docs: list[dict], model: str = "answerer") -> dict:
     """Returns the Onyx submission fields (answer, document_ids) plus the call's measurements."""
-    user = f"Documents:\n\n{format_docs(docs)}\n\nQuestion: {question}"
-    res = complete(model, [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}])
-    allowed = {d["doc_id"] for d in docs}
-    cited = list(dict.fromkeys(i for i in DOC_ID_RE.findall(res.text) if i in allowed))
-    return {"answer": res.text, "document_ids": cited, "llm": res}
+    res = complete(model, build_messages(question, docs))
+    return {"answer": res.text, "document_ids": cited_ids(res.text, docs), "llm": res}
 
 
 def strip_citations(text: str) -> str:

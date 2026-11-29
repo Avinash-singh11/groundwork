@@ -1,5 +1,5 @@
 # Groundwork services on the Oracle VM. Start: `docker compose up -d` (run inside infra/).
-# Day 4: Postgres + pgvector. Later days add the backend (Day 5), Caddy for HTTPS (Day 7) and Redis (Day 11).
+# Day 4: Postgres + pgvector. Day 5: the backend API. Later: Caddy for HTTPS (Day 7) and Redis (Day 11).
 services:
   db:
     build: ./db                            # db/Dockerfile = pgvector/pgvector:0.8.7-pg18 + pg_search (BM25), Day 4 R3
@@ -30,6 +30,30 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # Day 5: the API. Build + start (inside infra/): GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build backend
+  backend:
+    build:
+      context: ..                          # repo root; ../.dockerignore keeps data/ and .env out of the image
+      dockerfile: backend/Dockerfile
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    image: groundwork-backend
+    container_name: groundwork-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy         # start only after Postgres answers
+    env_file:
+      - ../.env                            # GEMINI_API_KEY + LANGFUSE_* (git-ignored; copied to the VM by scp, never committed)
+    environment:
+      POSTGRES_HOST: db                    # the db service's name on the compose network
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}
+      LANGFUSE_TRACING_ENVIRONMENT: production
+    volumes:
+      - ${HOME}/hf-cache:/root/.cache/huggingface   # bge query encoder, already downloaded on Day 4
+    ports:
+      - "127.0.0.1:8000:8000"              # VM-only until Caddy + HTTPS on Day 7
 
 volumes:
   pgdata:

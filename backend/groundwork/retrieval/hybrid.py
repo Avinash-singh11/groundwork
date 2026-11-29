@@ -36,6 +36,11 @@ def search(conn: psycopg.Connection, enc: vector.Encoder, question: str, k: int 
            depth: int = DEPTH, rrf_k: int = RRF_K, ef_search: int = 0, qvec=None) -> list[dict]:
     kw = bm25_pg.search(conn, question, k=depth)
     vec = vector.search(conn, enc, question, k=depth, strategy=strategy, ef_search=ef_search, qvec=qvec)
+    return fuse(kw, vec, k, rrf_k)
+
+
+def fuse(kw: list[dict], vec: list[dict], k: int = 10, rrf_k: int = RRF_K) -> list[dict]:
+    """RRF-merge the BM25 hits and the vector hits into the top k (split out so the API can trace each step)."""
     info = {h["doc_id"]: h for h in vec}
     info.update({h["doc_id"]: h for h in kw})
     kw_rank = {h["doc_id"]: i for i, h in enumerate(kw, 1)}
@@ -46,6 +51,19 @@ def search(conn: psycopg.Connection, enc: vector.Encoder, question: str, k: int 
         hits.append({"doc_id": doc_id, "source_type": h["source_type"], "title": h["title"], "score": score,
                      "bm25_rank": kw_rank.get(doc_id), "vector_rank": vec_rank.get(doc_id)})
     return hits
+
+
+def fetch_docs(conn: psycopg.Connection, doc_ids: list[str]) -> list[dict]:
+    """Full text for the given ids, in the given order (uses the docs_doc_id_idx index).
+    A reused id (4 in the corpus) returns both of its documents, the same as keyword.fetch_docs for R0."""
+    if not doc_ids:
+        return []
+    rows = conn.execute("SELECT doc_id, source_type, title, content FROM docs WHERE doc_id = ANY(%s) ORDER BY doc_row",
+                        (doc_ids,)).fetchall()
+    by_id: dict[str, list[dict]] = {}
+    for doc_id, src, title, content in rows:
+        by_id.setdefault(doc_id, []).append({"doc_id": doc_id, "source_type": src, "title": title, "content": content})
+    return [d for i in doc_ids for d in by_id.get(i, [])]
 
 
 def main() -> None:

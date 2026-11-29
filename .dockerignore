@@ -1,0 +1,7 @@
+# The backend image is built with the repo root as context (infra/docker-compose.yml).
+# Send Docker only what the image needs: never data/ (GBs of parquet, indexes, models), never .env (secrets).
+*
+!backend/requirements.txt
+!backend/groundwork/
+!configs/
+**/__pycache__

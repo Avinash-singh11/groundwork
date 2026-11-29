@@ -4,8 +4,11 @@ One place for: which real model a role maps to (configs/models.yaml), retries on
 rate limits and transient errors, and measuring each call (latency, tokens, list-price cost).
 LiteLLM turns every provider (Gemini, Groq, OpenRouter, OpenAI) into one OpenAI-style call.
 """
+import threading
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 import litellm
@@ -19,19 +22,23 @@ litellm.suppress_debug_info = True
 _CONFIG = yaml.safe_load((ROOT / "configs/models.yaml").read_text())
 MODELS: dict[str, str] = _CONFIG["models"]
 RPM_LIMITS: dict[str, float] = _CONFIG.get("rpm_limits", {}) or {}
-_last_call: dict[str, float] = {}  # model id -> time.monotonic() of the last request sent
+_last_call: dict[str, float] = {}  # model id -> time.monotonic() of the last request slot handed out
+_pace_lock = threading.Lock()  # the API serves requests on several threads; slots must not be handed out twice
 
 
 def _pace(model_id: str) -> None:
-    """Wait so requests to this model stay under its configured requests-per-minute limit."""
+    """Wait so requests to this model stay under its configured requests-per-minute limit.
+    Each caller reserves the next free slot under the lock, then sleeps outside it until that slot."""
     rpm = RPM_LIMITS.get(model_id)
     if not rpm:
         return
     gap = 60.0 / rpm + 0.5  # small margin, so clock jitter never pushes us over the limit
-    wait = _last_call.get(model_id, 0.0) + gap - time.monotonic()
+    with _pace_lock:
+        slot = max(time.monotonic(), _last_call.get(model_id, -gap) + gap)
+        _last_call[model_id] = slot
+    wait = slot - time.monotonic()
     if wait > 0:
         time.sleep(wait)
-    _last_call[model_id] = time.monotonic()
 
 # Errors worth retrying: rate limits and temporary provider/network trouble.
 RETRYABLE = (
@@ -87,3 +94,61 @@ def complete(model: str, messages: list[dict], *, max_retries: int = 6, **kwargs
             retries=attempt,
         )
     raise RuntimeError("unreachable")
+
+
+class Stream:
+    """A streamed model call: iterate over it to get the answer text piece by piece, as the model writes it.
+
+    After the loop ends: .result holds the same measurements as complete() (latency = whole call),
+    .ttft_s = seconds from sending the request to the first text piece (time to first token, TTFT),
+    .first_token_at = wall-clock time of that piece (Langfuse uses it to show TTFT on the generation).
+    Retries happen only before the first piece arrives: after that, a retry would repeat text the user already saw.
+    """
+
+    def __init__(self, model: str, messages: list[dict], *, max_retries: int = 2, **kwargs) -> None:
+        self.model_id = resolve(model)
+        self.messages = messages
+        self.max_retries = max_retries
+        self.kwargs = kwargs
+        self.result: LLMResult | None = None
+        self.ttft_s: float | None = None
+        self.first_token_at: datetime | None = None
+
+    def __iter__(self) -> Iterator[str]:
+        for attempt in range(self.max_retries + 1):
+            _pace(self.model_id)
+            t0 = time.perf_counter()
+            chunks = []
+            try:
+                # include_usage: the provider sends token counts in the last chunk, so cost can be computed.
+                resp = litellm.completion(model=self.model_id, messages=self.messages, timeout=180, stream=True,
+                                          stream_options={"include_usage": True}, **self.kwargs)
+                for chunk in resp:
+                    chunks.append(chunk)
+                    piece = chunk.choices[0].delta.content if chunk.choices else None
+                    if piece:
+                        if self.ttft_s is None:
+                            self.ttft_s = round(time.perf_counter() - t0, 3)
+                            self.first_token_at = datetime.now(timezone.utc)
+                        yield piece
+            except RETRYABLE:
+                if attempt == self.max_retries or self.ttft_s is not None:
+                    raise
+                time.sleep(min(60, 2 ** (attempt + 1)))
+                continue
+            latency = time.perf_counter() - t0
+            full = litellm.stream_chunk_builder(chunks, messages=self.messages)  # one response, as if not streamed
+            try:
+                cost = litellm.completion_cost(full)
+            except Exception:  # model missing from LiteLLM's price table
+                cost = None
+            self.result = LLMResult(
+                text=(full.choices[0].message.content or "").strip(),
+                model=self.model_id,
+                latency_s=round(latency, 3),
+                input_tokens=full.usage.prompt_tokens,
+                output_tokens=full.usage.completion_tokens,
+                cost_usd=cost,
+                retries=attempt,
+            )
+            return

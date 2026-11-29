@@ -23,6 +23,7 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `git rm --cached <file>` | Stops tracking a file but keeps it on disk (then `.gitignore` keeps it out) | A file was committed by mistake and should stay local. History still contains it |
 | `Ctrl+C` (when the prompt shows `>>`) | Leaves PowerShell's "waiting for more input" mode (an unclosed quote or bracket) | When a pasted command leaves you stuck on `>>` |
 | `git diff --staged --stat` | Lists the staged files with line counts (`--stat` = summary, not every line) | Quick check that exactly the intended files are staged |
+| `git restore results/` | Brings back every tracked file under `results/` that was deleted or edited (untracked files are not touched) | A cleanup line pasted twice deleted committed run folders on the VM |
 | `cd ~/groundwork && sudo rm -rf results/<run folders> && git restore results/leaderboard.md && git pull` (VM) | Deletes VM copies of runs already committed from the laptop (`sudo`: the container wrote them as root), then pulls | After committing VM results on the laptop |
 
 ## SSH and the Oracle VM (PowerShell on the laptop; the VM runs Ubuntu 24.04)
@@ -47,6 +48,8 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `git -C ~/groundwork pull` (VM) | Brings the newest code to the VM (`-C` = run git in that folder) | After every push from the laptop. The VM never commits |
 | `git restore results/leaderboard.md` (VM) | Throws away the VM's local edit of a tracked file | Before `git pull` when pull says "local changes would be overwritten" |
 | `until <check>; do sleep 30; done; <then>` (VM) | Repeats a check every 30 s, then runs the next command | Waiting for a long background job, e.g. grep the final log line |
+| `watch -n 60 'docker logs gw-r4b 2>&1 \| grep -E "rerank of\|questions\|saved\|recall@10=\|Traceback" \| tail -8'` (VM) | Re-runs the command every 60 s full screen (Ctrl+C to leave); `grep -E "a\|b"` keeps lines matching any word; `tail -8` keeps the newest lines on a short screen | Watching a long job without retyping. A short panel cuts lines off: `tail` fixes it |
+| Prompt check: `ubuntu@groundwork-vm:~$` = VM, `PS C:\...>` = laptop | scp run on the VM fails with `Identity file /home/ubuntu.sshoracle_groundwork not accessible` + `Permission denied (publickey)` | Before scp: run it on the machine that RECEIVES the files; `exit` first if on the VM |
 
 
 ## Docker and Docker Compose (on the VM)
@@ -69,6 +72,25 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `docker compose up -d db && docker compose ps` | Recreates only the db container on the new image; the data volume is kept | After `docker compose build db` |
 | `docker ps -a --filter name=gw-bm25` | Shows a container even after it stopped: `Up` = running, `Exited (0)` = finished OK, `Exited (1)` = failed | Is a background job done? |
 | `docker rm <name>` fails "container is running" | You cannot remove a running container; with `&&` the next command is skipped too | Wait for `Exited`, then remove |
+| `docker logs gw-r4 2>&1 \| grep recall` | `2>&1` sends stderr (where Python warnings and errors go) into the pipe too, so grep sees every line | grep on docker logs shows nothing or only warnings |
+| `docker ps -a --filter name=gw-r4b && docker logs gw-r4b 2>&1 \| tail -30` | Status of one job (running or exited with code) + its last 30 lines, unfiltered | A filtered watch shows nothing new: check if it finished or crashed |
+| `docker ps -q --filter ancestor=python:3.12-slim \| xargs -r docker stop` | Stops every running container made from the python image (`-q` = ids only, `xargs -r` = skip if none); the db container is untouched | Two jobs ran at once and spoiled timing; stop all and rerun one at a time |
+| `-v ~/hf-cache:/root/.cache/huggingface` (in `docker run`) | Keeps Hugging Face model downloads on the VM disk, so the next container does not download again | Any job that loads a model (encoder, reranker) |
+| A name conflict: `container name "/gw-r4b" is already in use` | A container with that name exists (running or exited) | `docker rm <name>` after it has exited, or pick a new name |
+| `cd ~/groundwork/infra && GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build backend` | Builds the API image from `backend/Dockerfile` (`--build`), stamps it with the current commit (`$(...)` runs git and pastes its output), starts it in the background (`-d`) after the db is healthy | After every `git pull` that changed backend code |
+| `docker compose logs -f backend` / `docker compose logs --tail 30 backend` | Live API logs (Ctrl+C stops watching) / the last 30 lines | Startup check (`Application startup complete`), or when a request fails |
+| `docker compose ps` | Lists this compose file's services, their state and health | Is the API up? |
+| `docker compose restart backend` | Restarts the API container without rebuilding | After changing ../.env (keys) |
+
+## The API (Day 5; on the VM unless marked)
+| Command | What it does | When to use it |
+| --- | --- | --- |
+| `scp -i <ORACLE_SSH_KEY_PATH> .env ubuntu@<ORACLE_VM_IP>:~/groundwork/.env` (laptop PowerShell, from the repo folder; the two values are in .env) | Copies the laptop's git-ignored .env (API keys) to the VM over SSH; it is never committed | Once, and after a key changes |
+| `curl -s localhost:8000/api/health` | Asks the API whether it can reach Postgres: `{"status":"ok"}` | First check after a start |
+| `curl -N -X POST localhost:8000/api/ask -H 'Content-Type: application/json' -d '{"question": "..."}'` | `-N` turns off curl's output buffering so tokens show as they arrive; `-X POST` + `-H` + `-d` send the JSON question | Watching the stream live: `event: sources`, many `event: token`, then `event: done` |
+| `curl -s -o /dev/null -w '%{http_code}
+' -X POST localhost:8000/api/ask -H 'Content-Type: application/json' -d '{"question": ""}'` | `-o /dev/null` hides the body, `-w` prints only the HTTP status | Checking validation: an empty question must give 422 |
+| `.\.venv\Scripts\python.exe -I -m pytest backend/tests -q` (laptop: blocked since 2026-11-29, Smart App Control stops litellm's native DLL) or the same `python -I -m pytest backend/tests -q` in a container with requirements-dev.txt | Runs the API tests (fake search + fake model: no database, no quota) | After changing API code |
 
 ## Postgres + pgvector (psql inside the db container)
 | Command | What it does | When to use it |
@@ -121,4 +143,9 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `.\.venv\Scripts\python.exe evals/run_answers.py --run-id R0-bm25` | Retrieve, answer, judge on the dev slice; saves metrics, per-question rows and submission.jsonl | Each answer-quality run |
 | `.\.venv\Scripts\python.exe evals/run_answers.py --resume results/<run folder>` | Continues a run that a daily rate limit stopped (exit code 2) | The day after a run stops |
 | `.\.venv\Scripts\python.exe -I evals\run_answers.py --run-id probe --limit 2 --results-dir $env:TEMP\gw-probe` | Runs only the first 2 questions end to end and saves to a temp folder, so `results/` stays clean | To test the pipeline cheaply (about 11 judge calls, 3 to 4 minutes) |
-| `Get-Content <output file> -Tail 3` | Shows the last 3 lines of a file | To check progress of a long run: the number before `/100` is questions done |
+| `Get-Content <output file> -Tail 3` | Shows the last 3 lines of a file | To check progress of a long run: the number before `/100` is questions done || `python -I backend/groundwork/retrieval/rerank.py search "<question>" --model bge-reranker-v2-m3-int8` (VM container) | Hybrid top 50 -> reranker -> prints top 10 with score and old RRF rank, plus ms per stage | Eyeball what the reranker changes for one question |
+| `python -I backend/groundwork/retrieval/rerank.py bench --model <name> --candidates 50 \| tail -1` (VM container) | Times only the rerank step on 10 held-out (non-dev) questions; prints median/max ms and pair lengths | Speed test of a reranker before a full eval; run alone (no other job) |
+| `python -I backend/groundwork/retrieval/export_reranker.py` (VM, throwaway container with torch CPU + requirements-export.txt) | One-time export of bge-reranker-v2-m3 to ONNX in data/models/, fails if ONNX vs PyTorch scores differ > 1e-3 | Only if data/models/bge-reranker-v2-m3 is missing |
+| `python -I backend/groundwork/retrieval/quantize_reranker.py --model ms-marco-MiniLM-L6-v2` (VM container, needs onnx==1.23.2) | Writes the int8 copy to data/models/<name>-int8/ and prints matmul counts, size and fp32 vs int8 scores | Before using a `<name>-int8` reranker |
+| `python -I evals/run_retrieval.py --run-id R4-rerank-<model>-c<N>-retrieval --retriever hybrid-fixed-rerank --rerank-model <model> --candidates <N> --hardware 'Oracle VM A1.Flex 4 OCPU (ARM)'` (VM container) | Dev-100 reranker eval: recall@k, and p50/p95 for each stage (retrieve, passages, rerank) | Each reranker setting |
+| `.\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0,'evals'); from pathlib import Path; import run_retrieval as r; r.write_leaderboard(Path('results'))"` | Rebuilds results/leaderboard.md from every run folder | After copying new run folders to the laptop |
