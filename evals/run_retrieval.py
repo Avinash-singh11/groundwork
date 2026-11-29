@@ -210,7 +210,7 @@ def main() -> None:
     ap.add_argument("--hardware", default="", help="where latency is measured, e.g. 'Oracle VM A1.Flex 4 OCPU'")
     ap.add_argument("--ef-search", type=int, default=0, help="vector retrievers: HNSW ef_search (0 = smallest safe)")
     ap.add_argument("--depth", type=int, default=50, help="hybrid: candidates from each list before RRF")
-    ap.add_argument("--rerank-model", default="", help="rerank: bge-reranker-v2-m3 (default) or bge-reranker-base")
+    ap.add_argument("--rerank-model", default="", help="rerank: bge-reranker-v2-m3 (default), bge-reranker-base, or either + '-int8'")
     ap.add_argument("--candidates", type=int, default=50, help="rerank: hybrid top-N documents to re-score")
     args = ap.parse_args()
     KS = [k for k in ALL_KS if k <= args.k]
@@ -246,6 +246,7 @@ def main() -> None:
 
         name = args.rerank_model or rerank.DEFAULT_MODEL
         cfg.update({"rerank_model": f"{rerank.MODELS[name]['repo']}@{rerank.MODELS[name]['revision'][:8]}",
+                    "rerank_precision": "int8 (dynamic quantization)" if name.endswith("-int8") else "fp32",
                     "rerank_runtime": "onnxruntime CPU", "candidates": args.candidates,
                     "rerank_text": "title + best fixed chunk (closest stored vector)",
                     "rerank_max_length": rerank.MAX_LENGTH, "rerank_batch": rerank.BATCH})

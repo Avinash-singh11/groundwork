@@ -14,6 +14,7 @@ The chunk vectors are already in Postgres, so this is one small SQL query, not e
 Models (ONNX on the CPU, same runtime as the query encoder):
   bge-reranker-v2-m3  568M, 24 layers. BAAI ships no ONNX file: export it once with export_reranker.py.
   bge-reranker-base   278M, 12 layers. BAAI ships onnx/model.onnx in the model repo.
+  <name>-int8         the same model with int8 weights (quantize_reranker.py), for CPU speed.
 
 Usage (on the VM, POSTGRES_PASSWORD in the environment):
   python -I backend/groundwork/retrieval/rerank.py search "how do we roll back perf-canary?"
@@ -43,6 +44,10 @@ MODELS = {
                           "revision": "2cfc18c9415c912f9d8155881c133215df768a70",
                           "repo_onnx": "onnx/model.onnx"},
 }
+# int8 versions (quantize_reranker.py): same weights stored as 8-bit integers, same tokenizer, for CPU speed.
+for _name in list(MODELS):
+    MODELS[f"{_name}-int8"] = {"repo": MODELS[_name]["repo"], "revision": MODELS[_name]["revision"],
+                               "local_onnx": EXPORT_DIR / f"{_name}-int8/model.onnx", "int8_of": _name}
 DEFAULT_MODEL = "bge-reranker-v2-m3"
 CANDIDATES = 50   # documents taken from hybrid search and re-scored
 MAX_LENGTH = 512  # question + passage tokens per pair (BAAI's recommended max_length for these rerankers)
@@ -64,7 +69,8 @@ class Reranker:
         if "local_onnx" in spec:
             path = spec["local_onnx"]
             if not path.exists():
-                raise SystemExit(f"{path} missing: run export_reranker.py first")
+                fix = "quantize_reranker.py" if "int8_of" in spec else "export_reranker.py"
+                raise SystemExit(f"{path} missing: run {fix} first")
         else:
             path = hf_hub_download(spec["repo"], spec["repo_onnx"], revision=spec["revision"])
         self.sess = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
