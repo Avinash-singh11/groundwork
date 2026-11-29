@@ -1,0 +1,17 @@
+retriever: "hybrid-fixed-rerank"
+slice: "dev"
+k: 20
+db: "postgres (Oracle VM)"
+hardware: "Oracle VM A1.Flex 4 OCPU (ARM)"
+warmup_queries: 5
+fusion: "rrf"
+rrf_k: 60
+depth_per_list: 50
+ef_search: 250
+rerank_model: "cross-encoder/ms-marco-MiniLM-L6-v2@233902d2"
+rerank_precision: "int8 (dynamic quantization)"
+rerank_runtime: "onnxruntime CPU"
+candidates: 30
+rerank_text: "title + best fixed chunk (closest stored vector)"
+rerank_max_length: 512
+rerank_batch: 8

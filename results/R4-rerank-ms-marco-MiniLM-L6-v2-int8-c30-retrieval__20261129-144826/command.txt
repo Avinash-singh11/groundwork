@@ -1,0 +1,1 @@
+python evals/run_retrieval.py --run-id R4-rerank-ms-marco-MiniLM-L6-v2-int8-c30-retrieval --retriever hybrid-fixed-rerank --rerank-model ms-marco-MiniLM-L6-v2-int8 --candidates 30 --hardware Oracle VM A1.Flex 4 OCPU (ARM)
