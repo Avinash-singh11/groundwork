@@ -62,7 +62,7 @@ class FakeStream:
         yield from self.pieces
         text = "".join(self.pieces)
         self.result = LLMResult(text=text, model=self.model_id, latency_s=0.02, input_tokens=100,
-                                output_tokens=len(self.pieces), cost_usd=0.0001, retries=0)
+                                output_tokens=len(self.pieces), cost_usd=0.0001, retries=0, cached_input_tokens=80)
 
 
 def fake_retrieve(question, parent):
@@ -117,7 +117,8 @@ def test_event_order_and_fields():
     assert done["document_ids"] == [DOC_A]  # NOT_GIVEN was never retrieved, so it is dropped
     assert set(done["timings"]) == {"retrieve_ms", "ttft_ms", "total_ms"}
     assert done["timings"]["ttft_ms"] <= done["timings"]["total_ms"]
-    assert done["llm"]["input_tokens"] == 100 and done["llm"]["cost_usd"] == 0.0001
+    assert done["llm"]["input_tokens"] == 100 and done["llm"]["cached_input_tokens"] == 80
+    assert done["llm"]["cost_usd"] == 0.0001
     assert done["trace_url"].endswith("t" * 32)
 
 
@@ -133,7 +134,7 @@ def test_one_trace_with_all_steps_ended():
     assert ("retrieve-documents", "search-bm25", "retriever") in tree
     assert ("answer-question", "generate-answer", "generation") in tree
     gen = next(o for o in lf.log if o.name == "generate-answer")
-    assert gen.fields["usage_details"] == {"input": 100, "output": 3}
+    assert gen.fields["usage_details"] == {"input": 20, "input_cached_tokens": 80, "output": 3}  # no overlap
     assert gen.fields["completion_start_time"] is not None  # lets Langfuse show TTFT
     assert all(o.ended for o in lf.log)
 

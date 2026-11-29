@@ -59,6 +59,14 @@ class LLMResult:
     output_tokens: int
     cost_usd: float | None  # list price from LiteLLM's price table; None if the model is not in it
     retries: int
+    # Part of input_tokens the provider read from its own prompt cache (billed cheaper; Gemini does this by itself
+    # when a prompt starts the same as a recent one). Not our semantic cache (R7).
+    cached_input_tokens: int = 0
+
+
+def cached_tokens(usage) -> int:
+    details = getattr(usage, "prompt_tokens_details", None)
+    return int(getattr(details, "cached_tokens", 0) or 0)
 
 
 def resolve(model: str) -> str:
@@ -92,6 +100,7 @@ def complete(model: str, messages: list[dict], *, max_retries: int = 6, **kwargs
             output_tokens=resp.usage.completion_tokens,
             cost_usd=cost,
             retries=attempt,
+            cached_input_tokens=cached_tokens(resp.usage),
         )
     raise RuntimeError("unreachable")
 
@@ -150,5 +159,6 @@ class Stream:
                 output_tokens=full.usage.completion_tokens,
                 cost_usd=cost,
                 retries=attempt,
+                cached_input_tokens=cached_tokens(full.usage),
             )
             return

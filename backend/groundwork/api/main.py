@@ -149,7 +149,9 @@ def answer_events(svc: Services, question: str) -> Iterator[ServerSentEvent]:
                 yield ServerSentEvent(event="token", data={"text": piece})
             res = call.result
             gen.update(output=res.text, completion_start_time=call.first_token_at,
-                       usage_details={"input": res.input_tokens, "output": res.output_tokens},
+                       # Langfuse buckets must not overlap: "input" = uncached input only.
+                       usage_details={"input": res.input_tokens - res.cached_input_tokens,
+                                      "input_cached_tokens": res.cached_input_tokens, "output": res.output_tokens},
                        cost_details={"total": res.cost_usd} if res.cost_usd is not None else None,
                        metadata={"retries": res.retries, "model_ttft_ms": ms(call.ttft_s or 0)})
 
@@ -160,7 +162,8 @@ def answer_events(svc: Services, question: str) -> Iterator[ServerSentEvent]:
         root.update(output={"answer": res.text, "document_ids": cited}, metadata={"timings": timings})
         yield ServerSentEvent(event="done", data={
             "document_ids": cited, "timings": timings, "provider": PROVIDER,
-            "llm": {"model": res.model, "input_tokens": res.input_tokens, "output_tokens": res.output_tokens,
+            "llm": {"model": res.model, "input_tokens": res.input_tokens,
+                    "cached_input_tokens": res.cached_input_tokens, "output_tokens": res.output_tokens,
                     "cost_usd": res.cost_usd, "retries": res.retries},
             "trace_url": trace_url})
     except GeneratorExit:  # the client closed the connection mid-answer
