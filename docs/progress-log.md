@@ -5,6 +5,24 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-11-30 - Day 6 (calendar Day 9): Next.js evidence UI on /api/ask SSE + snippet per source, live via SSH tunnel
+
+- Done: API `sources` event now carries `snippet` (best-matching fixed chunk per doc by stored vector, then the ~300-char
+  window with most question words; new traced step select-snippets). Next.js 16 UI in frontend/: history, streamed answer
+  with numbered citation chips linked to evidence cards (snippet, BM25/vector ranks, doc id), run stats strip (retrieval,
+  TTFT, total, tokens, list cost, provider) + trace link, light/dark, mobile. Own SSE parser (fetch, POST). Pushed
+  229ad96 (snippet), d0d6967 (frontend); VM deployed (GIT_COMMIT=d0d6967, 10/10 sources with snippets); owner saw it in Edge.
+- Files: backend/groundwork/retrieval/snippet.py (new), api/main.py, backend/tests/test_snippet.py (new), test_api.py;
+  frontend/{app,components,lib}, package.json, next.config.ts, .env.example.
+- Numbers: none from results/ (not a ladder run). Smoke: tests 17/17 backend (VM), 10/10 frontend; SSE through the Next
+  proxy sources 252 ms, first token 1.24 s; retrieve with snippets 118-157 ms; one Gemini TTFT 9.7 s (free tier variance).
+- Problems: laptop port 8000 is used by another app -> tunnel on 8010. Next 16 blocks dev assets on 127.0.0.1 (use
+  localhost), auto-writes AGENTS.md (agentRules: false). A dev server I started survived TaskStop (killed next session).
+  Owner's tunnel dropped once (ECONNRESET) -> ServerAliveInterval=30. "View trace" opens only for the Langfuse owner.
+- Waiting on owner: commit the wrap files; docs/imp_results.txt still untracked (commit or ignore).
+- Next step: Day 7 deploy + README v1 (Caddy HTTPS, CORS for Vercel, Docker healthcheck, rate limits, Vercel frontend,
+  public trace links, scrub CLAUDE.md from git history): explain the design first, wait for "go".
+
 ## 2026-11-29 (evening) - Day 5 rest (calendar Day 8): FastAPI SSE streaming API + Langfuse tracing, live on the VM
 
 - Done: POST /api/ask streams sources -> token* -> done/error over R3 hybrid-fixed + the R0 prompt (Gemini); GET /api/health;

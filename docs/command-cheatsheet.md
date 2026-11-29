@@ -50,6 +50,9 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `until <check>; do sleep 30; done; <then>` (VM) | Repeats a check every 30 s, then runs the next command | Waiting for a long background job, e.g. grep the final log line |
 | `watch -n 60 'docker logs gw-r4b 2>&1 \| grep -E "rerank of\|questions\|saved\|recall@10=\|Traceback" \| tail -8'` (VM) | Re-runs the command every 60 s full screen (Ctrl+C to leave); `grep -E "a\|b"` keeps lines matching any word; `tail -8` keeps the newest lines on a short screen | Watching a long job without retyping. A short panel cuts lines off: `tail` fixes it |
 | Prompt check: `ubuntu@groundwork-vm:~$` = VM, `PS C:\...>` = laptop | scp run on the VM fails with `Identity file /home/ubuntu.sshoracle_groundwork not accessible` + `Permission denied (publickey)` | Before scp: run it on the machine that RECEIVES the files; `exit` first if on the VM |
+| `ssh -i $HOME\.ssh\oracle_groundwork -N -o ServerAliveInterval=30 -L 8010:127.0.0.1:8000 ubuntu@<ip>` | SSH tunnel: laptop port 8010 -> the VM's 127.0.0.1:8000 (the API) through the encrypted link. `-N` = no remote shell, `-L local:host:remote` = forward a port, `ServerAliveInterval=30` = a keep-alive every 30 s so an idle tunnel is not dropped | Every frontend dev session. Silent window = working; leave it open. `bind ... Address already in use` = port taken (use 8011 + `BACKEND_URL` in frontend/.env.local) |
+| Deploy from a VM shell: run only the part inside the quotes (`cd ~/groundwork && git pull && ...`); on the VM write `$(...)`, not `\$(...)` | The quoted `ssh ... "cmd"` form is for the laptop; run on the VM it SSHes into itself with a key that only exists on the laptop (`Identity file ... not accessible`, `Permission denied (publickey)`) | Check the prompt first |
+| Code must be pushed before the VM pulls | `git pull` on the VM only gets what is on GitHub | Order: laptop commit + push, then VM pull + rebuild |
 
 
 ## Docker and Docker Compose (on the VM)
@@ -139,6 +142,21 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | Key icon (Secrets) -> Add new secret `KAGGLE_API_TOKEN`, Notebook access ON | Gives the notebook your token without typing it into code; the name is case-sensitive | Once per notebook |
 | `!ls -la /content/gw/data/kaggle_out/source` (in a cell) | Checks the run output is still on the Colab machine's disk | Before uploading; `No such file or directory` = the runtime was recycled and the files are gone |
 | "Cannot connect to GPU backend" dialog | Daily free GPU limit reached; never pick "Connect without GPU" for embedding | Wait (often 12-24 h) or use Kaggle |
+
+## Node, npm and the frontend (Day 6; laptop PowerShell, inside `frontend/`)
+| Command | What it does | When to use it |
+| --- | --- | --- |
+| `cd frontend; npm install` | Reads package.json and package-lock.json and downloads the exact versions into node_modules/ (git-ignored). "found 0 vulnerabilities" = done | Once, and after package.json changes or a fresh clone |
+| `npm run dev` | Starts the Next.js dev server (reloads on every file save); prints `Local: http://localhost:3000` and `Ready` | Working on the UI (tunnel must be open for the API) |
+| http://localhost:3000 (not 127.0.0.1) | The app. Next 16 blocks its dev scripts for 127.0.0.1, so the page would load but not work | Every time |
+| `npm test` | Runs the frontend logic tests (SSE parser, citations) with Node's built-in test runner: expect `pass 10` | After changing anything in frontend/lib |
+| `npx tsc --noEmit` | Type-checks all TypeScript without writing files (`--noEmit`) | Before committing frontend code |
+| `npm run build` | Production build (what Vercel runs); fails on type errors | Before a deploy |
+| `npx next telemetry disable` | Turns off Next.js anonymous usage stats for good | Once |
+| `Port 3000 is in use by process <PID>` / `Another next dev server is already running` | An older dev server is still running from this folder | Use it, or stop it: `taskkill /PID <PID> /F` after checking the PID is an old Next server |
+| Badge "API offline" / log `ECONNREFUSED 127.0.0.1:8010` | The SSH tunnel is not running (closed or dropped) | Restart the tunnel command; keep its window open |
+| F12 -> Network -> `ask` -> EventStream | Shows each SSE event (sources, token..., done) as it arrives | Debugging the stream |
+| `ERR_CONNECTION_REFUSED` on localhost:3000 | Nothing is listening yet: the dev server is still starting or has stopped | Wait for `Ready`, or start `npm run dev` |
 
 ## Project scripts (PowerShell on the laptop, from the repo folder)
 | Command | What it does | When to use it |
