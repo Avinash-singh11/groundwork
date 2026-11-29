@@ -38,6 +38,8 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `yes` (at "Are you sure you want to continue connecting?") | Trusts the VM's host key and saves it in `known_hosts` | First SSH login only; if it appears again later, the VM changed or something is wrong |
 | `scp -i $HOME\.ssh\oracle_groundwork <local file> ubuntu@<ip>:<remote path>` | Copies a file laptop -> VM over SSH | Sending the Kaggle token to the VM |
 | `scp -i $HOME\.ssh\oracle_groundwork -r "ubuntu@<ip>:~/groundwork/results/<run folder>" results/` | Copies a folder VM -> laptop (`-r` = whole folder; `*` works inside the quotes) | After every eval run on the VM. Run it on the LAPTOP (prompt `PS C:\...>`), never on the VM |
+| `scp -i ... -r "ubuntu@<ip>:<path1>" "ubuntu@<ip>:<path2>" results/` | Copies several remote folders in one go; EVERY remote path needs the real IP | Two run folders at once. Error `hostname contains invalid characters` = a `<ip>` placeholder was left in one path |
+| `date; <command>` (VM) | Prints the current time, then runs the command (`;` = one after another) | Measuring progress per minute, e.g. twice 5 min apart around the index-progress query |
 | `ssh ... ubuntu@<ip> "mkdir -p ~/.kaggle && chmod 700 ~/.kaggle"` | Runs one command on the VM without opening a shell | Quick one-off setup |
 | `chmod 600 <file>` / `chmod 700 <dir>` (VM) | Makes a file/folder readable only by you | Secrets such as the Kaggle token or infra/.env |
 | `sudo reboot` (VM) | Restarts the VM; Postgres comes back by itself (`restart: unless-stopped`) | When the login banner says "System restart required". After it, warm the cache before timing |
@@ -55,6 +57,8 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `... --network host --env-file infra/.env ...` | Container uses the VM's network (reaches Postgres on 127.0.0.1) and gets POSTGRES_PASSWORD from the file | Any script that talks to the database |
 | `docker run -d --name gw-load ...` | Runs in the background (`-d`) with a name; survives SSH drops | Jobs longer than a few minutes (loading, index builds) |
 | `docker logs -f gw-load` / `docker logs gw-load \| tail -3` | Follow the output live (Ctrl+C only stops watching) / print the last lines once | Checking a background job |
+| `docker logs --tail 2 gw-load-src` | Prints only the last 2 log lines of a container | A quick "is it done?" check; an HNSW build prints its line only at the end |
+| Text in `( )` after a command | Explanations are not part of the command: bash reads `(` as syntax and fails with `syntax error near unexpected token '('` | Copy only what is inside the code block |
 | `docker ps` / `docker ps --filter name=gw-index` | Lists running containers and their status | Is it still running? Is the db `healthy`? |
 | `docker rm gw-load` | Removes a finished container so the name can be reused | After a `-d` job ends |
 | `docker stats --no-stream groundwork-db` | One snapshot of CPU, memory and disk I/O | Is a long job working or stuck? |
@@ -92,6 +96,21 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `kaggle datasets download <user>/groundwork-chunks-fixed -p /data/chunks-fixed --unzip` | Downloads and unzips the dataset (needs ~/.kaggle/access_token) | On the VM, before load_pg.py chunks |
 | `.\.venv\Scripts\kaggle.exe kernels push -p data\kaggle_build\kernel --no-run` | Uploads the notebook as a new version without queuing a batch run | Every run: then Run All in the editor |
 | Kaggle editor: View Active Events -> ... -> Stop Session | Cancels a starting or running editor session (the power button is greyed while starting) | Leaving a long GPU queue; never restart repeatedly, the queue position does not improve |
+| `.\.venv\Scripts\kaggle.exe kernels pull <user>/groundwork-embed-source -p <dir>` | Downloads the notebook code exactly as pushed to Kaggle | To prove which code a run will use (compare with the repo, e.g. `cmp`) |
+| `.\.venv\Scripts\kaggle.exe datasets list --mine` | Lists your own datasets with size and last update | Did a run publish its output? |
+| `.\.venv\Scripts\kaggle.exe datasets download <user>/groundwork-chunks-source -f stats.json -p <dir>` | Downloads ONE file of a dataset (`-f`) | Read a run's stats without downloading 2.8 GB |
+| `.\.venv\Scripts\kaggle.exe kernels status <user>/groundwork-embed-source` | Last status of the notebook; `ERROR` also appears when an idle editor session is shut down after the work finished | Check together with `datasets files`; the dataset is the real proof |
+| Kaggle editor: `Failed to save draft` / `Failed to fetch` | The browser could not autosave the code (network blip); the run on Kaggle's server continues | Ignore; check the Output size and session timer instead |
+| Kaggle editor: Output (N MiB) in the right panel, refresh arrow on the `/kaggle/working` row | Size of the files the run has written so far; it only grows while the job writes | Proof a run is alive when the console stops updating |
+
+## Google Colab (browser; backup GPU for embedding runs)
+| Command / action | What it does | When to use it |
+| --- | --- | --- |
+| colab.research.google.com -> Upload notebook | Opens a local `.ipynb` (e.g. notebooks/colab_embed/groundwork_embed_source.ipynb) in Colab | Kaggle GPU queue stuck |
+| Runtime -> Change runtime type -> T4 GPU, then Connect | Gets a free T4 GPU machine (2 CPU cores, 12 GB RAM) | Before running any cell |
+| Key icon (Secrets) -> Add new secret `KAGGLE_API_TOKEN`, Notebook access ON | Gives the notebook your token without typing it into code; the name is case-sensitive | Once per notebook |
+| `!ls -la /content/gw/data/kaggle_out/source` (in a cell) | Checks the run output is still on the Colab machine's disk | Before uploading; `No such file or directory` = the runtime was recycled and the files are gone |
+| "Cannot connect to GPU backend" dialog | Daily free GPU limit reached; never pick "Connect without GPU" for embedding | Wait (often 12-24 h) or use Kaggle |
 
 ## Project scripts (PowerShell on the laptop, from the repo folder)
 | Command | What it does | When to use it |

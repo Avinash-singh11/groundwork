@@ -5,6 +5,23 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-11-28 - Day 4 cont. (calendar Days 6-7): R2 source-aware embedding, load, evals; chunking decided (fixed)
+
+- Done: R2 embedding ran on Kaggle (editor, T4, queue 5): 2,452,799 chunks, 383.6 chunks/s, 6,483 s -> dataset
+  groundwork-chunks-source (2.8 GB). Loaded chunks_source + HNSW m16/efc200 (1,861 s, 4,774 MB); R2 + hybrid-source evals;
+  per-question analysis. Colab backup notebook built (first run's output lost; fixed). Results pushed (5a3ee72, bfae19e).
+- Files: notebooks/colab_embed/groundwork_embed_source.ipynb (new), docs/decisions.md, results/leaderboard.md,
+  docs/command-cheatsheet.md, results/R2-vector-source-retrieval__20261128-062653, results/R3-hybrid-source-retrieval__20261128-062706.
+- Numbers (dev 100, Oracle VM): R2 vector-source recall@10 0.413, hit@10 0.479, p50 65.3 / p95 94.8 ms
+  (results/R2-vector-source-retrieval__20261128-062653) = ties fixed on the same index 0.413
+  (results/R1-vector-fixed-efc200-retrieval__20261125-070817); per question 7 better / 8 worse / 79 same.
+  Hybrid-source 0.648, hit@10 0.723, p50 121.5 / p95 204.2 ms (results/R3-hybrid-source-retrieval__20261128-062706) vs hybrid-fixed 0.670.
+- Problems: Kaggle queue stalled 2 days; Colab output lost on runtime recycle, then daily GPU limit. VM latency varies
+  with cache (fixed efc200 p50 109.5 ms vs R2 65.3 ms): no speed claim between chunkings.
+- Decided: fixed chunks for all later rungs; official R3 = hybrid-fixed 0.670 (BM25-only 0.679 still higher).
+- Waiting on owner: commit today's wrap files; "go" for R4.
+- Next step: Day 5 R4 reranker: explain design (model, candidates, which text per long doc, ARM CPU speed), wait for "go".
+
 ## 2026-11-25 (evening) - Day 4 cont. (calendar Day 5): R3 code + interim runs; R2 Kaggle run stuck in the GPU queue
 
 - Done: pg_search 0.27.1 (real BM25) added to Postgres via a custom image (pgvector 0.8.7-pg18 + pg_search, checksum
