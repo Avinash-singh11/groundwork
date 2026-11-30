@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Recall at 10 per ladder rung on the 100-question dev slice">
+<rect width="760" height="330" fill="#ffffff"/>
+<text x="24" y="30" font-size="16" font-weight="600" fill="#191919">Retrieval recall@10 by rung</text>
+<text x="24" y="50" font-size="12" fill="#666666">Share of the expected documents found in the top 10 · fixed 100-question dev slice · EnterpriseRAG-Bench</text>
+<line x1="230.0" y1="58" x2="230.0" y2="286" stroke="#e7e7e7" stroke-width="1"/>
+<text x="230.0" y="302" font-size="11" text-anchor="middle" fill="#666666">0.00</text>
+<line x1="345.0" y1="58" x2="345.0" y2="286" stroke="#e7e7e7" stroke-width="1"/>
+<text x="345.0" y="302" font-size="11" text-anchor="middle" fill="#666666">0.25</text>
+<line x1="460.0" y1="58" x2="460.0" y2="286" stroke="#e7e7e7" stroke-width="1"/>
+<text x="460.0" y="302" font-size="11" text-anchor="middle" fill="#666666">0.50</text>
+<line x1="575.0" y1="58" x2="575.0" y2="286" stroke="#e7e7e7" stroke-width="1"/>
+<text x="575.0" y="302" font-size="11" text-anchor="middle" fill="#666666">0.75</text>
+<line x1="690.0" y1="58" x2="690.0" y2="286" stroke="#e7e7e7" stroke-width="1"/>
+<text x="690.0" y="302" font-size="11" text-anchor="middle" fill="#666666">1.00</text>
+<path d="M230,64 h297.8 a4,4 0 0 1 4,4 v22 a4,4 0 0 1 -4,4 h-297.8 z" fill="#b9c3cf"/>
+<text x="218" y="77" font-size="13" font-weight="500" text-anchor="end" fill="#191919">R0  BM25 keyword</text>
+<text x="218" y="91" font-size="11" text-anchor="end" fill="#666666">baseline</text>
+<text x="539.8" y="83.5" font-size="13" font-weight="400" fill="#191919">0.656</text>
+<path d="M230,110 h185.9 a4,4 0 0 1 4,4 v22 a4,4 0 0 1 -4,4 h-185.9 z" fill="#b9c3cf"/>
+<text x="218" y="123" font-size="13" font-weight="500" text-anchor="end" fill="#191919">R1  Vector only</text>
+<text x="218" y="137" font-size="11" text-anchor="end" fill="#666666">fixed 400-token chunks</text>
+<text x="427.9" y="129.5" font-size="13" font-weight="400" fill="#191919">0.413</text>
+<path d="M230,156 h185.9 a4,4 0 0 1 4,4 v22 a4,4 0 0 1 -4,4 h-185.9 z" fill="#b9c3cf"/>
+<text x="218" y="169" font-size="13" font-weight="500" text-anchor="end" fill="#191919">R2  Vector only</text>
+<text x="218" y="183" font-size="11" text-anchor="end" fill="#666666">source-aware chunks</text>
+<text x="427.9" y="175.5" font-size="13" font-weight="400" fill="#191919">0.413</text>
+<path d="M230,202 h304.0 a4,4 0 0 1 4,4 v22 a4,4 0 0 1 -4,4 h-304.0 z" fill="#257de0"/>
+<text x="218" y="215" font-size="13" font-weight="600" text-anchor="end" fill="#191919">R3  Hybrid + RRF</text>
+<text x="218" y="229" font-size="11" text-anchor="end" fill="#666666">live today</text>
+<text x="546.0" y="221.5" font-size="13" font-weight="600" fill="#191919">0.670</text>
+<path d="M230,248 h325.7 a4,4 0 0 1 4,4 v22 a4,4 0 0 1 -4,4 h-325.7 z" fill="#b9c3cf"/>
+<text x="218" y="261" font-size="13" font-weight="500" text-anchor="end" fill="#191919">R4  + reranker</text>
+<text x="218" y="275" font-size="11" text-anchor="end" fill="#666666">too slow to serve on CPU</text>
+<text x="567.7" y="267.5" font-size="13" font-weight="400" fill="#191919">0.717</text>
+</svg>
