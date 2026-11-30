@@ -52,3 +52,11 @@ export interface Turn {
   done: Done | null;
   error: { message: string; traceUrl: string | null } | null;
 }
+
+/** A chat: questions asked one after another in the same thread, oldest first.
+ * Each question is still searched on its own; follow-up memory comes with the R5 agent (decision 2026-11-30). */
+export interface Conversation {
+  id: string;
+  turns: Turn[];
+  updatedAt: number; // epoch ms of the latest question
+}

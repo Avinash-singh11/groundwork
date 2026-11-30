@@ -1,28 +1,31 @@
 import { fmtInt, INDEX_SOURCES, INDEX_TOTAL } from "@/lib/format";
 import { SourceBadge } from "./SourceBadge";
 
-// Real benchmark questions (EnterpriseRAG-Bench test set) that the R0 baseline answered fully correctly
-// (results/R0-bm25__20261123-074058), one per source type shown.
+// Real benchmark questions (EnterpriseRAG-Bench test set), one per source type shown. Chosen because the LIVE
+// configuration handles them: R3 hybrid ranks the expected document 1st or 2nd
+// (results/R3-hybrid-fixed-retrieval__20261125-093617), R0 answered them fully correctly
+// (results/R0-bm25__20261123-074058), and each was asked on the live link on 2026-11-30 and matched the gold answer
+// with a citation. They are examples, not a sample: the measured overall numbers are in the README.
 const EXAMPLES: { source: string; question: string }[] = [
   {
-    source: "confluence",
-    question:
-      "For regulated customer private VPC deployments, what is the tenant-facing monthly availability target for the inference endpoint?",
-  },
-  {
-    source: "slack",
-    question:
-      "In a recent GPU incident in us-east after a driver update, what load balancer network setting change was suspected as contributing to the NCCL watchdog timeouts and Xid errors?",
-  },
-  {
-    source: "hubspot",
+    source: "hubspot", // qst_0120
     question:
       "What documents did Silver Birch ScribeCo say they needed from us before they could proceed with using real customer data in their trial?",
   },
   {
-    source: "gmail",
+    source: "gmail", // qst_0281
     question:
-      "For the European customer kickoff scheduled the morning of Dec 21, who is assigned as the standby person to handle operational issues during the hands-on portion?",
+      "In the GPU reservation proposal for a pharma company with nightly model scoring and some real time triage traffic, what was the estimated cache warmup cost expressed in token hours for the smallest configuration?",
+  },
+  {
+    source: "google_drive", // qst_0141
+    question:
+      "What was the target goal for average router queue time for very short token sequences, compared to the baseline of 28 ms, in the weekly sprint anchor about reducing staging inference queuing latency?",
+  },
+  {
+    source: "jira", // qst_0080
+    question:
+      "What was the low-risk mitigation plan for BrightHealth AI to reduce recurring tail-latency spikes after enabling aggressive per-tenant batching, prefix cache prefetch, and a fast quantization profile, including the small initial traffic split to a stable profile?",
   },
 ];
 
@@ -33,6 +36,11 @@ export function EmptyState({ onAsk }: { onAsk: (q: string) => void }) {
       <p className="mt-2 max-w-[560px] text-[14px] leading-relaxed text-muted">
         Answers come only from {fmtInt(INDEX_TOTAL)} Slack threads, emails, tickets, documents, CRM notes and meeting
         transcripts. Every claim is linked to the document it came from.
+      </p>
+      <p className="mt-3 max-w-[560px] text-[13px] leading-relaxed text-faint">
+        The documents are the workspace of a fictional AI-infrastructure company (a public benchmark), so ask about its
+        customers, incidents, projects and decisions. Specific questions work best: name the customer, system or
+        meeting you mean. If the documents don&apos;t contain the answer, it says so instead of guessing.
       </p>
 
       <h2 className="mt-10 mb-2 text-[11px] font-medium tracking-[0.06em] text-faint uppercase">Try a question</h2>

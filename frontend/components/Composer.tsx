@@ -11,11 +11,12 @@ export interface ComposerHandle {
 
 interface Props {
   busy: boolean;
+  followUp: boolean; // a conversation is open: the next question joins it
   onAsk: (question: string) => void;
   onStop: () => void;
 }
 
-export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ busy, onAsk, onStop }, ref) {
+export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ busy, followUp, onAsk, onStop }, ref) {
   const [value, setValue] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => area.current?.focus() }));
@@ -47,7 +48,11 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ bu
           ref={area}
           rows={1}
           value={value}
-          placeholder="Ask about a project, incident, customer or decision…"
+          placeholder={
+            followUp
+              ? "Ask another question… name the customer, project or incident you mean"
+              : "Ask about a project, incident, customer or decision…"
+          }
           onChange={(e) => {
             setValue(e.target.value);
             e.target.style.height = "";

@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask, AskError, checkHealth } from "@/lib/ask";
+import { addTurn, HISTORY_KEY, loadHistory, OLD_HISTORY_KEY, toSaved, updateTurn } from "@/lib/history";
 import { citedIds } from "@/lib/markdown";
-import type { Turn } from "@/lib/types";
+import type { Conversation, Turn } from "@/lib/types";
 import { Composer, type ComposerHandle } from "./Composer";
 import { EmptyState, IndexTable } from "./EmptyState";
 import { Sidebar } from "./Sidebar";
@@ -11,38 +12,32 @@ import { SourcesPanel } from "./SourcesPanel";
 import { type Health, TopBar } from "./TopBar";
 import { TurnView } from "./TurnView";
 
-const HISTORY_KEY = "groundwork.history.v1";
-const HISTORY_MAX = 25;
-
-/** The whole app: history on the left, the answer in the middle, its evidence on the right. */
+/** The whole app: conversations on the left, the thread in the middle, the focused answer's evidence on the right. */
 export function Workspace() {
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [convs, setConvs] = useState<Conversation[]>([]);
+  const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [focusTurnId, setFocusTurnId] = useState<string | null>(null); // whose evidence the right panel shows
   const [hoverDoc, setHoverDoc] = useState<string | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<string | null>(null);
   const [health, setHealth] = useState<Health>("checking");
   const [dark, setDark] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const composer = useRef<ComposerHandle>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
 
   // History lives in this browser only (localStorage), loaded after the first render to match the server HTML.
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]") as Turn[];
-      if (Array.isArray(saved)) setTurns(saved);
-    } catch {
-      /* corrupt history: start empty */
-    }
+    setConvs(loadHistory(localStorage.getItem(HISTORY_KEY), localStorage.getItem(OLD_HISTORY_KEY)));
     setDark(document.documentElement.classList.contains("dark"));
     loaded.current = true;
   }, []);
 
   useEffect(() => {
     if (!loaded.current) return;
-    const finished = turns.filter((t) => t.status !== "searching" && t.status !== "answering");
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(finished.slice(0, HISTORY_MAX)));
-  }, [turns]);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(toSaved(convs)));
+    localStorage.removeItem(OLD_HISTORY_KEY); // migrated into v2
+  }, [convs]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -69,7 +64,7 @@ export function Workspace() {
   }, []);
 
   const update = useCallback((id: string, fn: (t: Turn) => Turn) => {
-    setTurns((ts) => ts.map((t) => (t.id === id ? fn(t) : t)));
+    setConvs((cs) => updateTurn(cs, id, fn));
   }, []);
 
   const run = useCallback(
@@ -89,8 +84,11 @@ export function Workspace() {
         done: null,
         error: null,
       };
-      setTurns((ts) => [turn, ...ts]);
-      setActiveId(id);
+      // A question asked inside an open conversation joins it; from the start page it opens a new one.
+      const convId = activeConvId ?? crypto.randomUUID();
+      setConvs((cs) => addTurn(cs, convId, turn, () => convId).convs);
+      setActiveConvId(convId);
+      setFocusTurnId(id);
       setSelectedDoc(null);
       try {
         await ask(
@@ -113,18 +111,27 @@ export function Workspace() {
         if (abortRef.current === ctrl) abortRef.current = null;
       }
     },
-    [update],
+    [activeConvId, update],
   );
 
   const stop = () => abortRef.current?.abort();
-  const active = turns.find((t) => t.id === activeId) ?? null;
-  const busy = active?.status === "searching" || active?.status === "answering";
+  const conv = convs.find((c) => c.id === activeConvId) ?? null;
+  const focused = conv ? (conv.turns.find((t) => t.id === focusTurnId) ?? conv.turns.at(-1) ?? null) : null;
+  const last = conv?.turns.at(-1) ?? null;
+  const busy = last?.status === "searching" || last?.status === "answering";
   const cited = useMemo(() => {
-    if (!active) return new Set<string>();
-    const ids = new Set(active.sources.map((s) => s.doc_id));
-    return new Set(citedIds(active.text).filter((id) => ids.has(id)));
-  }, [active]);
+    if (!focused) return new Set<string>();
+    const ids = new Set(focused.sources.map((s) => s.doc_id));
+    return new Set(citedIds(focused.text).filter((id) => ids.has(id)));
+  }, [focused]);
   const activeDoc = hoverDoc ?? selectedDoc;
+
+  // A new question in the thread (or another conversation opened): bring the latest question into view, like a chat.
+  const turnCount = conv?.turns.length ?? 0;
+  useEffect(() => {
+    const items = scroller.current?.querySelectorAll("[data-turn]");
+    items?.[items.length - 1]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [activeConvId, turnCount]);
 
   const toggleTheme = () => {
     const next = !dark;
@@ -133,17 +140,26 @@ export function Workspace() {
     localStorage.setItem("theme", next ? "dark" : "light");
   };
 
-  const newQuestion = () => {
-    setActiveId(null);
+  const newChat = () => {
+    setActiveConvId(null);
+    setFocusTurnId(null);
     setSelectedDoc(null);
     composer.current?.focus();
   };
 
-  const sources = active ? (
+  const focusTurn = (id: string) => {
+    if (id !== focused?.id) {
+      setFocusTurnId(id);
+      setSelectedDoc(null);
+      setHoverDoc(null);
+    }
+  };
+
+  const sources = focused ? (
     <SourcesPanel
-      sources={active.sources}
+      sources={focused.sources}
       cited={cited}
-      status={active.status}
+      status={focused.status}
       activeDoc={activeDoc}
       selectedDoc={selectedDoc}
       onHoverDoc={setHoverDoc}
@@ -152,53 +168,79 @@ export function Workspace() {
 
   return (
     <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)]">
-      <TopBar health={health} dark={dark} onToggleTheme={toggleTheme} />
+      <TopBar health={health} dark={dark} onToggleTheme={toggleTheme} onNewChat={conv ? newChat : null} />
       <div className="grid min-h-0 lg:grid-cols-[252px_minmax(0,1fr)_380px]">
         <Sidebar
-          turns={turns}
-          activeId={activeId}
+          convs={convs}
+          activeId={activeConvId}
           onSelect={(id) => {
-            setActiveId(id);
+            setActiveConvId(id);
+            setFocusTurnId(null); // show the latest answer's evidence
             setSelectedDoc(null);
           }}
-          onNew={newQuestion}
+          onNew={newChat}
           onClear={() => {
             stop();
-            setTurns([]);
-            setActiveId(null);
+            setConvs([]);
+            newChat();
           }}
         />
 
         <main className="flex min-h-0 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {active ? (
-              <>
-                <TurnView
-                  turn={active}
-                  activeDoc={activeDoc}
-                  onHoverDoc={setHoverDoc}
-                  onSelectDoc={(docId) => setSelectedDoc((cur) => (cur === docId ? null : docId))}
-                />
-                {/* Below the large breakpoint the evidence sits under the answer. */}
-                <section className="mx-auto max-w-[720px] border-t border-line lg:hidden">
-                  <h2 className="px-6 pt-5 text-[11px] font-medium tracking-[0.06em] text-faint uppercase">Sources</h2>
-                  <div className="px-2">{sources}</div>
-                </section>
-              </>
+          <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+            {conv ? (
+              <div className="pb-6">
+                {conv.turns.map((t, i) => {
+                  const isFocused = t.id === focused?.id;
+                  return (
+                    <div key={t.id} data-turn>
+                      <TurnView
+                        turn={t}
+                        first={i === 0}
+                        focused={isFocused}
+                        canFocus={conv.turns.length > 1}
+                        onFocus={() => focusTurn(t.id)}
+                        activeDoc={isFocused ? activeDoc : null}
+                        onHoverDoc={(d) => {
+                          if (isFocused) setHoverDoc(d);
+                        }}
+                        onSelectDoc={(docId) => {
+                          focusTurn(t.id);
+                          setSelectedDoc((cur) => (isFocused && cur === docId ? null : docId));
+                        }}
+                      />
+                      {/* Below the large breakpoint the evidence sits under the answer it belongs to. */}
+                      {isFocused ? (
+                        <section className="mx-auto max-w-[720px] border-t border-line lg:hidden">
+                          <h2 className="px-6 pt-5 text-[11px] font-medium tracking-[0.06em] text-faint uppercase">
+                            Sources
+                          </h2>
+                          <div className="px-2">{sources}</div>
+                        </section>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <EmptyState onAsk={run} />
             )}
           </div>
-          <Composer ref={composer} busy={busy} onAsk={run} onStop={stop} />
+          <Composer ref={composer} busy={busy} followUp={conv !== null} onAsk={run} onStop={stop} />
         </main>
 
         <aside className="hidden min-h-0 flex-col border-l border-line bg-canvas lg:flex" aria-label="Evidence">
-          <div className="flex h-10 shrink-0 items-center border-b border-line px-4">
+          <div className="flex h-10 shrink-0 items-center justify-between border-b border-line px-4">
             <h2 className="text-[11px] font-medium tracking-[0.06em] text-faint uppercase">
-              {active ? "Evidence" : "What is indexed"}
+              {focused ? "Evidence" : "What is indexed"}
             </h2>
+            {focused && conv && conv.turns.length > 1 ? (
+              <span className="truncate pl-3 text-[11px] text-faint">
+                question {conv.turns.indexOf(focused) + 1} of {conv.turns.length}
+              </span>
+            ) : null}
           </div>
-          {active ? (
+          {focused ? (
             sources
           ) : (
             <div className="overflow-y-auto px-4 py-3">
