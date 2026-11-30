@@ -137,6 +137,10 @@ def answer_events(svc: Services, question: str) -> Iterator[ServerSentEvent]:
         name="answer-question", as_type="span", input=question,
         metadata={**svc.config, "answerer": gateway.resolve(ANSWERER), "provider": PROVIDER,
                   "commit": os.environ.get("GIT_COMMIT", "unknown")})
+    # Day 7: the UI's "View trace" link must open for anyone, not only the Langfuse project owner. A public trace is
+    # readable by whoever has its link (the id is random, so it can't be guessed). Contents: the visitor's question,
+    # the public benchmark documents, the answer and timings; no keys or personal data of ours.
+    root.set_trace_as_public()
     trace_url = None
     try:
         trace_url = svc.trace_url(root.trace_id)

@@ -42,6 +42,10 @@ class FakeObs:
     def end(self) -> None:
         self.ended = True
 
+    def set_trace_as_public(self) -> "FakeObs":
+        self.public = True
+        return self
+
 
 class FakeLangfuse:
     def __init__(self) -> None:
@@ -138,6 +142,7 @@ def test_one_trace_with_all_steps_ended():
     roots = [o for o in lf.log if o.parent is None]
     assert len(roots) == 1 and roots[0].name == "answer-question"
     assert roots[0].fields["input"] == "How do we roll back perf-canary?"  # trace input = the question only
+    assert getattr(roots[0], "public", False)  # the UI's trace link opens without a Langfuse login (Day 7)
     assert roots[0].fields["output"]["document_ids"] == [DOC_A]
     tree = {(o.parent.name if o.parent else None, o.name, o.as_type) for o in lf.log}
     assert ("answer-question", "retrieve-documents", "retriever") in tree
