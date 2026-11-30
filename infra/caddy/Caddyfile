@@ -1,0 +1,14 @@
+# Caddy = the HTTPS front door of the public API (Day 7). Mounted into the caddy service (infra/docker-compose.yml).
+# One site block: the API's domain name, set as API_DOMAIN in infra/.env. Caddy gets a free Let's Encrypt certificate
+# for it on first start (needs ports 80 and 443 open), renews it by itself, and redirects http:// to https://.
+{$API_DOMAIN} {
+	# Forward every request to the API container by its compose service name. Caddy adds X-Forwarded-For with the
+	# visitor's IP (and replaces any value the visitor sent), which the backend's rate limit uses.
+	reverse_proxy backend:8000 {
+		# Send each answer token on as soon as it arrives instead of buffering it (SSE streaming).
+		flush_interval -1
+	}
+	# No `encode` (gzip): compression can hold back small streamed pieces.
+	# One JSON line per request in `docker compose logs caddy`: who, what, status, time taken.
+	log
+}

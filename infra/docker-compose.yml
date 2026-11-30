@@ -1,5 +1,5 @@
 # Groundwork services on the Oracle VM. Start: `docker compose up -d` (run inside infra/).
-# Day 4: Postgres + pgvector. Day 5: the backend API. Later: Caddy for HTTPS (Day 7) and Redis (Day 11).
+# Day 4: Postgres + pgvector. Day 5: the backend API. Day 7: Caddy for HTTPS. Later: Redis (Day 11).
 services:
   db:
     build: ./db                            # db/Dockerfile = pgvector/pgvector:0.8.7-pg18 + pg_search (BM25), Day 4 R3
@@ -68,5 +68,26 @@ services:
       retries: 3
       start_period: 90s
 
+  # Day 7: the only service the internet can reach. HTTPS on 443 (certificate from Let's Encrypt, automatic),
+  # port 80 for the certificate check and the redirect to https. Start (inside infra/): docker compose up -d caddy
+  caddy:
+    image: caddy:2.11-alpine                 # 2.11 line: patch (security) updates on pull, no surprise major changes
+    container_name: groundwork-caddy
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy           # don't send visitors to an API that is still starting
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:-localhost}   # set in infra/.env; "localhost" = a local test cert, nothing public
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data                     # certificates + account key: kept, so restarts don't ask Let's Encrypt again
+      - caddy_config:/config
+
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:
