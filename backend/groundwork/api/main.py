@@ -8,6 +8,10 @@
       error    a short message; the stream then ends
   GET  /api/health   database reachable -> {"status": "ok"}
 
+Public-link protection (Day 7): /api/ask answers HTTP 429 + Retry-After past RATE_LIMIT_PER_IP_HOUR (default 10) or
+RATE_LIMIT_PER_DAY (default 300; 0 turns a limit off), see ratelimit.py. CORS allows only the origins in
+CORS_ORIGINS (comma-separated; default http://localhost:3000), so other websites can't call the API from a browser.
+
 Live configuration (decision 2026-11-29): R3 hybrid-fixed retrieval with no reranker, plus the R0 answer prompt.
 Guardrails (R6), the semantic cache (R7) and the agent (R5) are later rungs and are not here yet.
 
@@ -22,11 +26,13 @@ from dataclasses import dataclass
 from typing import Annotated, Any
 
 import anyio
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, StringConstraints
 
 from groundwork.llm import gateway
+from groundwork.api.ratelimit import RateLimiter
 from groundwork.llm.answer import SYSTEM_PROMPT, build_messages, cited_ids
 from groundwork.observability.tracing import make_client, step
 
@@ -196,7 +202,20 @@ def answer_events(svc: Services, question: str) -> Iterator[ServerSentEvent]:
         root.end()
 
 
-def create_app(services: Services | None = None) -> FastAPI:
+def limiter_from_env() -> RateLimiter:
+    return RateLimiter(per_ip_per_hour=int(os.environ.get("RATE_LIMIT_PER_IP_HOUR", "10")),
+                       per_day=int(os.environ.get("RATE_LIMIT_PER_DAY", "300")))
+
+
+def cors_origins_from_env() -> list[str]:
+    raw = os.environ.get("CORS_ORIGINS", "http://localhost:3000")
+    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+
+
+def create_app(services: Services | None = None, limiter: RateLimiter | None = None,
+               cors_origins: list[str] | None = None) -> FastAPI:
+    limiter = limiter or limiter_from_env()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.svc = services or build_services()
@@ -204,6 +223,11 @@ def create_app(services: Services | None = None) -> FastAPI:
         app.state.svc.close()
 
     app = FastAPI(title="Groundwork API", lifespan=lifespan)
+    # The browser loads the UI from Vercel and calls this API on another domain, so it asks first (a CORS "preflight"
+    # OPTIONS request). Only the listed origins get a yes. Exact origins, no "*": other sites can't use the quota.
+    app.add_middleware(CORSMiddleware, allow_origins=cors_origins if cors_origins is not None else cors_origins_from_env(),
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"], expose_headers=["Retry-After"],
+                       max_age=600)
 
     @app.get("/api/health")
     def health() -> dict:
@@ -213,9 +237,19 @@ def create_app(services: Services | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail=f"database unreachable ({type(e).__name__})")
         return {"status": "ok"}
 
+    def rate_limit(req: AskRequest, request: Request) -> None:
+        """A dependency, so it runs before the response starts: the client gets a real HTTP 429, not a 200 stream
+        with an error inside. It takes the body too, so FastAPI calls it only for a valid question (a 422 is not
+        counted); `req` is otherwise unused.
+        Behind Caddy, request.client is the visitor's IP: uvicorn reads X-Forwarded-For (backend/Dockerfile)."""
+        rejected = limiter.check(request.client.host if request.client else "unknown")
+        if rejected:
+            raise HTTPException(status_code=429, detail=rejected.message,
+                                headers={"Retry-After": str(rejected.retry_after_s)})
+
     # FastAPI sends keep-alive comments while we wait; drive_in_thread keeps blocking work off the event loop.
     @app.post("/api/ask", response_class=EventSourceResponse)
-    async def ask(req: AskRequest) -> AsyncIterator[ServerSentEvent]:
+    async def ask(req: AskRequest, _: Annotated[None, Depends(rate_limit)]) -> AsyncIterator[ServerSentEvent]:
         async for event in drive_in_thread(answer_events(app.state.svc, req.question)):
             yield event
 

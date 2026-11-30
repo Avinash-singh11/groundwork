@@ -217,3 +217,33 @@ def test_drive_in_thread_closes_the_generator_when_cancelled():
 
     anyio.run(read_until_cancelled)
     assert 0 < len(seen) < 1000 and closed == [True]
+
+
+# --- Day 7: rate limits and CORS for the public link ---
+
+def test_rate_limit_per_ip_returns_429_before_streaming():
+    from groundwork.api.ratelimit import RateLimiter
+    svc, lf = make_services()
+    client = TestClient(create_app(svc, limiter=RateLimiter(per_ip_per_hour=2, per_day=0)))
+    with client:
+        bad = client.post("/api/ask", json={"question": "   "})  # invalid: must not use up the allowance
+        codes = [client.post("/api/ask", json={"question": "q"}).status_code for _ in range(3)]
+        last = client.post("/api/ask", json={"question": "q"})
+    assert bad.status_code == 422
+    assert codes == [200, 200, 429]
+    assert last.status_code == 429 and int(last.headers["Retry-After"]) > 0
+    assert "2 questions per hour" in last.json()["detail"]
+    assert len([o for o in lf.log if o.parent is None]) == 2  # rejected requests make no trace and no model call
+
+
+def test_cors_allows_only_listed_origins():
+    svc, _ = make_services()
+    client = TestClient(create_app(svc, cors_origins=["https://groundwork.example"]))
+    preflight = {"Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"}
+    with client:
+        ok = client.options("/api/ask", headers={"Origin": "https://groundwork.example", **preflight})
+        other = client.options("/api/ask", headers={"Origin": "https://evil.example", **preflight})
+        health = client.get("/api/health", headers={"Origin": "https://groundwork.example"})
+    assert ok.status_code == 200 and ok.headers["access-control-allow-origin"] == "https://groundwork.example"
+    assert other.status_code == 400 and "access-control-allow-origin" not in other.headers
+    assert health.headers["access-control-allow-origin"] == "https://groundwork.example"

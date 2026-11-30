@@ -30,6 +30,11 @@ export async function ask(question: string, handlers: AskHandlers, signal: Abort
     throw new AskError("Can't reach the API. Is the backend (or the SSH tunnel to it) running?");
   }
   if (res.status === 422) throw new AskError("A question must be 1 to 2,000 characters.");
+  if (res.status === 429) {
+    // Rate limit (backend/groundwork/api/ratelimit.py): the server's message says which limit and how long to wait.
+    const body = await res.json().catch(() => null);
+    throw new AskError(typeof body?.detail === "string" ? body.detail : "Too many questions. Please try again later.");
+  }
   if (!res.ok || !res.body) throw new AskError(`The API answered HTTP ${res.status}.`);
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

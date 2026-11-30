@@ -50,10 +50,23 @@ services:
       POSTGRES_HOST: db                    # the db service's name on the compose network
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}
       LANGFUSE_TRACING_ENVIRONMENT: production
+      # Day 7 public link: which websites may call the API from a browser, and the question limits (0 = off).
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      RATE_LIMIT_PER_IP_HOUR: ${RATE_LIMIT_PER_IP_HOUR:-10}
+      RATE_LIMIT_PER_DAY: ${RATE_LIMIT_PER_DAY:-300}
     volumes:
       - ${HOME}/hf-cache:/root/.cache/huggingface   # bge query encoder, already downloaded on Day 4
     ports:
-      - "127.0.0.1:8000:8000"              # VM-only until Caddy + HTTPS on Day 7
+      - "127.0.0.1:8000:8000"              # VM-only (and the SSH tunnel); the internet reaches it only through Caddy
+    # Day 7: Docker asks /api/health every 30 s. 3 failures in a row = "unhealthy" (shown by `docker compose ps`).
+    # start_period: startup loads the encoder and looks up the Langfuse project first. Python, because the slim
+    # image has no curl; urlopen raises on HTTP 503, so the exit code is 1 when the database is unreachable.
+    healthcheck:
+      test: ["CMD", "python", "-I", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
 
 volumes:
   pgdata:
