@@ -3,7 +3,8 @@ import type { Done, Source } from "./types";
 
 // Empty in dev: the browser calls /api/* on the Next.js server, which forwards it (next.config.ts).
 // Day 7 (Vercel): the public HTTPS API.
-export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+// trim(): a space pasted into the Vercel env var made every call an invalid URL (Day 7).
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/$/, "");
 
 export interface AskHandlers {
   onSources: (documents: Source[], retrieveMs: number) => void;
