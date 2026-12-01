@@ -110,11 +110,11 @@ One question works like this:
 
 <table>
   <tr>
-    <td width="68%"><img src="docs/images/thread.png" alt="A conversation with two questions; the evidence panel shows the sources of question 2 of 2"></td>
-    <td width="32%"><img src="docs/images/trace.png" alt="Public Langfuse trace: answer-question 2.30 s with retrieve-documents 0.13 s (embed-query, search-bm25, search-vector, fuse-rrf, fetch-documents, select-snippets) and generate-answer 2.17 s"></td>
+    <td width="62%"><img src="docs/images/thread.png" alt="A conversation: the end of answer 1 with its run statistics, then follow-up question 2 and its cited answer"></td>
+    <td width="38%"><img src="docs/images/trace.png" alt="Public Langfuse trace: answer-question 2.30 s with retrieve-documents 0.13 s (embed-query, search-bm25, search-vector, fuse-rrf, fetch-documents, select-snippets) and generate-answer 2.17 s"></td>
   </tr>
   <tr>
-    <td><sub>A conversation: two questions in one thread. The evidence panel follows the selected question.</sub></td>
+    <td><sub>A follow-up question in the same conversation, each answer with its own citations and run statistics.</sub></td>
     <td><sub>The public trace of an answer: every step, timed.</sub></td>
   </tr>
 </table>

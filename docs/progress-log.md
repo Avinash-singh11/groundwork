@@ -5,6 +5,25 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-11-30 (afternoon) - Day 7 (calendar Day 9): public deploy, rate limits, chat threads, public traces, README
+
+- Done: public link live. UI https://groundwork-six-omega.vercel.app (Vercel), API https://groundwork-rag.duckdns.org
+  (Caddy 2.11.9 + Let's Encrypt; Oracle ingress 80/443 + iptables, persisted). API: rate limits (10/IP/h, 300/day,
+  429 + Retry-After), CORS allow-list, proxy headers from the Docker network, Docker healthcheck, public Langfuse traces.
+  UI: conversation threads (history v2), mobile New chat, example questions chosen from R3 hits and checked live,
+  guidance text, env-URL trim. README with live screenshots and a results chart built from metrics.json. Git history
+  rewritten (filter-repo) to drop private files; the learning log is now local only.
+- Files: backend/groundwork/api/{ratelimit.py (new), main.py}, backend/tests/{test_ratelimit.py (new), test_api.py},
+  backend/Dockerfile, infra/{docker-compose.yml, caddy/Caddyfile (new), .env.example}, frontend/lib/{history.ts (new),
+  history.test.ts (new), ask.ts, types.ts}, frontend/components/*, README.md, docs/images/*, .gitignore.
+- Numbers: no new runs; README cites existing results/ folders. Tests: backend 23/23, frontend 15/15.
+- Problems: Vercel env value had a trailing space (every call invalid; fixed by trim). Langfuse public view shows step
+  timings and cost but not inputs/outputs to logged-out visitors. R3 misses some questions (e.g. qst_0193), so examples
+  follow a rule. First filter-repo run hit the real repo (clone skipped); it refused, nothing changed.
+- Waiting on owner: commit the README image fix + wrap files; make the repo public; About box + pin; regenerate the
+  DuckDNS token; retype the Vercel env value without the space; delete gw-rewrite now, groundwork-backup.git in a week.
+- Next step: Day 8 R5 (LangGraph agent + MCP tools + budget, follow-up memory in Route): explain the design, wait for "go".
+
 ## 2026-11-30 - Day 6 (calendar Day 9): Next.js evidence UI on /api/ask SSE + snippet per source, live via SSH tunnel
 
 - Done: API `sources` event now carries `snippet` (best-matching fixed chunk per doc by stored vector, then the ~300-char
