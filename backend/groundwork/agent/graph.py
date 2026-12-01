@@ -1,27 +1,34 @@
 """The R5 agent: a LangGraph state graph that plans its own searches through the MCP tools, within a budget.
 
-    route -> plan -> retrieve -+-> plan (second round, if budget left and the planner wants more)
-                               +-> read -> draft -> verify -> end
+    route -> anchor -> plan -> retrieve -+-> plan (second round, if budget left and the planner wants more)
+                                         +-> read -> draft -> verify -> end
     (plan -> read directly when the planner calls no tool)
 
   route     follow-up memory: with earlier turns in the thread, rewrite the new question into a standalone one
             ("and who owns it?" -> "who owns the perf-canary rollback runbook?"). No history = no LLM call.
-  plan      the planner model sees the question and the MCP search tools (names + descriptions + argument schemas,
-            fetched from the server with list_tools) and calls 1-3 of them. Round 2: it sees the results and either
-            replies DONE or searches for what is still missing.
+  anchor    R5b: search_all on the (standalone) question as asked = exactly the R3 search, no LLM call. The agent
+            starts from the baseline's evidence and can only add to it.
+  plan      the planner model sees the question, the anchor results and the MCP search tools (names + descriptions
+            + argument schemas, fetched from the server with list_tools) and either replies DONE or calls up to the
+            searches left in the budget, only for what the results do not cover yet. Round 2: same, with the new
+            results. Queries are cleaned in code: quoted phrases that appear nowhere in the question or the results
+            seen so far (invented names) and OR/AND operators are removed.
   retrieve  runs the chosen tool calls on the MCP server, in parallel.
-  read      merges all result lists with RRF (the same fusion as R3, rrf k 60), keeps the top 10 documents and
-            reads their full text with get_document. Sends the `sources` event.
+  read      anchored fusion (R5b): the anchor's top 5 documents always stay; the other 5 places go to the best
+            remaining documents by RRF (rrf k 60) over every search. Reads their full text with get_document and
+            sends the `sources` event.
   draft     the unchanged R0/R3 answer prompt over those 10 documents, streamed token by token.
   verify    pass-through in R5: the quote checks, refusals and the retry-once loop are the R6 guardrails rung.
 
-Budget (per question; Budget below): at most 3 searches, 4 LLM calls (rewrite + planning rounds + draft) and
-2 planning rounds; after 30 s no new planning round starts (the answer is still written). A step never fails the
-question: a failed planner call falls back to search_all(question), the R3 search; a failed tool call is skipped.
+Budget (per question; Budget below): at most 3 searches (the anchor counts), 4 LLM calls (rewrite + planning
+rounds + draft) and 2 planning rounds; after 30 s no new planning round starts (the answer is still written). A step
+never fails the question: a failed planner call keeps the anchor results (or, if the anchor failed too, runs
+search_all(question), the R3 search); a failed tool call is skipped.
 Every step is a child observation of the request's Langfuse trace.
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -42,6 +49,8 @@ K = 10  # documents given to the answer model, as in R0-R3
 PLANNER = "planner"  # role in configs/models.yaml
 ANSWERER = "answerer"
 FALLBACK_TOOL = "search_all"
+ANCHOR_TOOL = "search_all"
+ANCHOR_KEEP = 5  # R5b: the anchor's top 5 always stay in the final K; the planner's searches compete for the rest
 HISTORY_TURNS = 3  # earlier turns the rewrite step sees
 HISTORY_ANSWER_CHARS = 1500  # of each earlier answer: enough to resolve "it" / "that project"
 
@@ -60,15 +69,31 @@ If the latest question is already clear on its own, return it unchanged.
 Output only the rewritten question, nothing else."""
 
 PLANNER_PROMPT = """You find evidence in a company's internal data (chat, email, tickets, documents, CRM, meeting notes) for a question. You do not answer the question.
-- Call 1 to {max_calls} search tools at once. search_all covers every source and is the best first search for most questions; a source-specific tool helps when the question is clearly about one kind of record.
-- Write each query as keywords: the specific names, project and product terms, ids and numbers in the question. When you search more than once, word each search differently.
-- When you see results: if they cover every part of the question, reply DONE and call no tool. Otherwise search only for the missing parts."""
+- A search of every source with the question as asked has already run; you see its results. If the results cover every part of the question, reply DONE and call no tool.
+- Otherwise call up to {max_calls} search tools at once, only for the parts the results do not cover yet. A source-specific tool helps when the missing part is clearly one kind of record; search_all covers every source.
+- Write each query as plain keywords taken from the question or from the results you were shown: names, project and product terms, ids and numbers. Never guess or invent a name (a customer, company, person, project) that you have not seen. No quotes, no OR/AND operators.
+- When you search more than once, word each search differently."""
+
+QUOTED = re.compile(r'"([^"]*)"')
+OPERATOR = re.compile(r"\b(?:OR|AND)\b")
+
+
+def clean_query(query: str, seen_text: str) -> str:
+    """R5b guard against invented names: a quoted phrase stays (without quotes) only if it appears in what the
+    planner has seen (the question and the result titles/snippets); otherwise it is removed. Boolean operators are
+    removed (the search treats words, not syntax). Returns "" when nothing usable is left."""
+    seen = seen_text.lower()
+    q = QUOTED.sub(lambda m: m.group(1) if m.group(1).strip() and m.group(1).lower() in seen else " ", query)
+    q = OPERATOR.sub(" ", q.replace('"', " "))
+    return " ".join(q.split())
 
 
 class AgentState(TypedDict, total=False):
     question: str
     history: list[dict]  # earlier turns: [{"question": ..., "answer": ...}], oldest first
     standalone: str  # the question after the follow-up rewrite
+    anchor_ids: list[str]  # R5b: the anchor search's ranked doc ids (the R3 result list)
+    anchor_summary: str  # what the planner sees of the anchor results
     messages: list[dict]  # the planner's conversation (tool calls and results)
     pending: list[dict]  # tool calls from the last planning round: {"id", "name", "arguments", "run"}
     rounds: int
@@ -165,6 +190,25 @@ def route(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
     return {"standalone": standalone, "llm_calls": 1, "llm": [res]}
 
 
+def anchor(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
+    """R5b: the R3 search of the question as asked, before any planning. No LLM call."""
+    ctx = runtime.context
+    args = {"query": state["standalone"]}
+    with step(ctx.parent, "anchor-search", "tool", input={"tool": ANCHOR_TOOL, "arguments": args}) as obs:
+        res = ctx.tools.call_many([(ANCHOR_TOOL, args)])[0]
+        failed = isinstance(res, Exception)
+        docs = [] if failed else res.get("documents") or []
+        search = {"tool": ANCHOR_TOOL, "arguments": args, "documents": len(docs), "anchor": True,
+                  "server_ms": None if failed else res.get("took_ms"),
+                  "error": f"{type(res).__name__}: {res}"[:200] if failed else None}
+        obs.update(output=search, **warn_if(failed, "anchor search failed"))
+    update: dict = {"searches": [search], "result_lists": [docs] if docs else [],
+                    "anchor_ids": [d["doc_id"] for d in docs], "anchor_summary": summarize_results(res)}
+    if failed:
+        update["notes"] = list(state.get("notes", [])) + ["anchor-failed"]
+    return update
+
+
 def plan(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
     ctx, b = runtime.context, runtime.context.budget
     rounds = state.get("rounds", 0) + 1
@@ -172,23 +216,36 @@ def plan(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
     llm, notes = list(state.get("llm", [])), list(state.get("notes", []))
     messages = state.get("messages") or [
         {"role": "system", "content": PLANNER_PROMPT.format(max_calls=left)},
-        {"role": "user", "content": f"Question: {state['standalone']}"}]
-    fallback = [{"id": None, "name": FALLBACK_TOOL, "arguments": {"query": state["standalone"]}, "run": True}]
+        {"role": "user", "content": f"Question: {state['standalone']}\n\n"
+                                    f"Results of search_all for the question as asked:\n"
+                                    f"{state.get('anchor_summary') or 'No documents found.'}"}]
+    # Only when there is no evidence at all (the anchor failed or found nothing): the R3 search of the question.
+    fallback = [] if state.get("result_lists") else [
+        {"id": None, "name": FALLBACK_TOOL, "arguments": {"query": state["standalone"]}, "run": True}]
     allowed = {t["function"]["name"] for t in ctx.planner_tools}
+    seen_text = "\n".join(m["content"] for m in messages if isinstance(m.get("content"), str))
     with step(ctx.parent, "plan-searches", "generation", input=messages, model=model_name(PLANNER),
               metadata={"round": rounds, "searches_left": left, "tools": sorted(allowed)}) as obs:
         try:
             res = ctx.complete(PLANNER, messages, tools=ctx.planner_tools, max_retries=2)
         except Exception as e:  # noqa: BLE001
             obs.update(level="WARNING", status_message=f"planner failed: {type(e).__name__}")
-            # Round 1: fall back to the R3 search, so the question still gets evidence. Later: use what we have.
+            # Answer from the evidence we have (the anchor); with none at all, round 1 runs the R3 search.
             return {"rounds": b.max_plan_rounds if rounds == 1 else rounds,
                     "llm_calls": state.get("llm_calls", 0) + 1, "pending": fallback if rounds == 1 else [],
                     "notes": notes + [f"planner-failed-round-{rounds}"]}
         llm.append(res)
-        valid = [c for c in res.tool_calls
-                 if c["name"] in allowed and isinstance(c["arguments"].get("query"), str)
-                 and c["arguments"]["query"].strip()]
+        valid, cleaned = [], 0
+        for c in res.tool_calls:
+            q = c["arguments"].get("query")
+            if c["name"] not in allowed or not isinstance(q, str):
+                continue
+            q2 = clean_query(q, seen_text)
+            cleaned += q2 != " ".join(q.split())
+            if q2:
+                valid.append({**c, "arguments": {**c["arguments"], "query": q2}})
+        if cleaned:
+            notes.append(f"queries-cleaned-round-{rounds}-{cleaned}")
         pending = [{**c, "run": i < left} for i, c in enumerate(valid)]
         record_llm(obs, res, {"text": res.text, "tool_calls": res.tool_calls})
     update: dict = {"rounds": rounds, "llm_calls": state.get("llm_calls", 0) + 1, "llm": llm, "notes": notes}
@@ -204,8 +261,8 @@ def plan(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
         # without a result for every call the model made).
         update["pending"] = pending
         update["rounds"] = b.max_plan_rounds
-    elif rounds == 1:
-        update["pending"] = fallback  # no usable search at all: the R3 search of the question
+    elif rounds == 1 and fallback:
+        update["pending"] = fallback  # no evidence and no usable search: the R3 search of the question
         update["rounds"] = b.max_plan_rounds
         notes.append("planner-no-tool-call-fallback")
     else:
@@ -248,8 +305,21 @@ def retrieve(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
     return update
 
 
+def anchored_fusion(anchor_ids: list[str], lists: list[list[str]], k: int = K, keep: int = ANCHOR_KEEP,
+                    rrf_k: int = RRF_K) -> list[tuple[str, float]]:
+    """R5b: the anchor's top `keep` documents first (in the anchor's order), then the best other documents by RRF
+    over every list, up to k. Each document keeps its RRF score. Added searches can add evidence but can never push
+    out what the baseline search ranked highest."""
+    fused = rrf(lists, rrf_k)
+    score = dict(fused)
+    out = [(i, score.get(i, 0.0)) for i in anchor_ids[:keep]]
+    chosen = {i for i, _ in out}
+    out += [(i, s) for i, s in fused if i not in chosen][:k - len(out)]
+    return out
+
+
 def read(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
-    """Merge the searches (RRF), keep the top K, read their full text through the MCP get_document tool."""
+    """Anchored fusion of the searches, keep the top K, read their full text through the MCP get_document tool."""
     ctx = runtime.context
     lists = state.get("result_lists", [])
     best: dict[str, dict] = {}
@@ -257,10 +327,10 @@ def read(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
         for rank, d in enumerate(docs, 1):
             if d["doc_id"] not in best or rank < best[d["doc_id"]]["_rank"]:
                 best[d["doc_id"]] = {**d, "_rank": rank}
-    fused = rrf([[d["doc_id"] for d in docs] for docs in lists], RRF_K)[:K]
+    fused = anchored_fusion(state.get("anchor_ids") or [], [[d["doc_id"] for d in docs] for docs in lists])
     hits = [{**{k: v for k, v in best[i].items() if k != "_rank"}, "score": s} for i, s in fused]
     with step(ctx.parent, "read-documents", "retriever", input=[h["doc_id"] for h in hits],
-              metadata={"searches": len(lists), "rrf_k": RRF_K, "k": K}) as obs:
+              metadata={"searches": len(lists), "rrf_k": RRF_K, "k": K, "anchor_keep": ANCHOR_KEEP}) as obs:
         results = ctx.tools.call_many([("get_document", {"doc_id": h["doc_id"]}) for h in hits])
         docs: list[dict] = []
         failed = 0
@@ -352,13 +422,15 @@ def stop_reason(state: AgentState, b: Budget) -> str:
 def build_graph():
     g = StateGraph(AgentState, context_schema=AgentContext)
     g.add_node("route", route)
+    g.add_node("anchor", anchor)
     g.add_node("plan", plan)
     g.add_node("retrieve", retrieve)
     g.add_node("read", read)
     g.add_node("draft", draft)
     g.add_node("verify", verify)
     g.add_edge(START, "route")
-    g.add_edge("route", "plan")
+    g.add_edge("route", "anchor")
+    g.add_edge("anchor", "plan")
     g.add_conditional_edges("plan", after_plan, ["retrieve", "read"])
     g.add_conditional_edges("retrieve", after_retrieve, ["plan", "read"])
     g.add_edge("read", "draft")

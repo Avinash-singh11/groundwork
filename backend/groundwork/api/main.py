@@ -154,7 +154,10 @@ def build_services() -> Services:
         from groundwork.agent.toolclient import ToolClient
 
         agent_config = {"pipeline": "agent", "retriever": "hybrid-fixed via MCP tools (no reranker)", "k": graph.K,
-                        "fusion": f"RRF k{graph.RRF_K} over the agent's searches", "budget": asdict(graph.Budget()),
+                        "anchor": f"{graph.ANCHOR_TOOL} on the question as asked (= the R3 search)",
+                        "fusion": f"anchored: anchor top {graph.ANCHOR_KEEP} kept, then RRF k{graph.RRF_K} "
+                                  "over all searches",
+                        "query_guard": "quoted names not seen and OR/AND removed", "budget": asdict(graph.Budget()),
                         "planner": gateway.resolve(graph.PLANNER), "mcp_url": mcp_url}
 
         def agent(question: str, history: list[dict], parent: Any, cancel: threading.Event):

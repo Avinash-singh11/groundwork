@@ -33,15 +33,15 @@ class FakeBackend:
     """Ten documents per source; a search returns the ones whose source passes the filter, in a fixed order that
     depends on the query (so different queries give different rankings)."""
 
-    def __init__(self, fail_sources: set[str] = frozenset()) -> None:
+    def __init__(self, fail_sources: set[str] = frozenset(), fail_all: bool = False) -> None:
         self.calls: list[tuple[str, list[str] | None, int]] = []
-        self.fail_sources = fail_sources
+        self.fail_sources, self.fail_all = fail_sources, fail_all
         self.docs = [{"doc_id": doc_id(i), "source_type": SOURCES[i % len(SOURCES)], "title": f"Doc {i}",
                       "content": f"Full text of doc {i}."} for i in range(90)]
 
     def search(self, query, sources, k):
         self.calls.append((query, sources, k))
-        if sources and set(sources) & self.fail_sources:
+        if (sources and set(sources) & self.fail_sources) or (self.fail_all and not sources):
             raise RuntimeError("database unavailable")
         pool = [d for d in self.docs if not sources or d["source_type"] in sources]
         shift = len(query) % len(pool)
@@ -189,13 +189,15 @@ def test_function_schema_keeps_only_portable_keys():
 
 def test_two_rounds_then_done():
     events, model, backend, streams, lf = run_agent([
-        planner_reply(("search_all", "perf-canary rollback owner"), ("search_tickets", "perf-canary rollback")),
+        planner_reply(("search_tickets", "perf-canary rollback owner")),
         planner_reply(text="DONE"),
     ])
     kinds = [k for k, _ in events]
     assert kinds[0] == "sources" and kinds[-1] == "final" and kinds[1:-1] == ["token", "token"]
     final = events[-1][1]
+    # the anchor (search_all of the question as asked, no LLM call) always runs first
     assert [s["tool"] for s in final["searches"]] == ["search_all", "search_tickets"]
+    assert final["searches"][0]["anchor"] and backend.calls[0] == ("Who owns the perf-canary rollback?", None, 10)
     assert final["llm_calls"] == 3 and final["rounds"] == 2 and final["stop_reason"] == "planner-done"
     # the fake answer cites doc 0; it counts only if doc 0 was among the documents given to the model
     given = [h["doc_id"] for h in final["hits"]]
@@ -204,7 +206,7 @@ def test_two_rounds_then_done():
     # round 2 saw the model's own message (with its thought signature) and one tool result per call, in order
     round2 = model.requests[1]["messages"]
     assert round2[2]["tool_calls"][0]["provider_specific_fields"] == {"thought_signature": "sig"}
-    assert [m["tool_call_id"] for m in round2[3:]] == ["call_0", "call_1"]
+    assert [m["tool_call_id"] for m in round2[3:]] == ["call_0"]
     assert all(m["role"] == "tool" and "snippet of" in m["content"] for m in round2[3:])
     # the planner was offered only the search tools, never get_document
     offered = [t["function"]["name"] for t in model.requests[0]["kwargs"]["tools"]]
@@ -213,14 +215,55 @@ def test_two_rounds_then_done():
     assert "Full text of doc" in streams[0].messages[1]["content"]
 
 
-def test_sources_are_rrf_fused_across_searches():
-    events, *_ = run_agent([planner_reply(("search_all", "a"), ("search_all", "bb")), planner_reply(text="DONE")])
+def test_sources_are_anchored_fusion_of_the_searches():
+    events, *_ = run_agent([planner_reply(("search_all", "a"), ("search_all", "bb"))])
     final = events[-1][1]
-    from groundwork.retrieval.hybrid import rrf
     backend = FakeBackend()
-    lists = [[d["doc_id"] for d in backend.search(q, None, 10)] for q in ("a", "bb")]
-    assert [h["doc_id"] for h in final["hits"]] == [i for i, _ in rrf(lists)[:graph.K]]
+    lists = [[d["doc_id"] for d in backend.search(q, None, 10)]
+             for q in ("Who owns the perf-canary rollback?", "a", "bb")]
+    hits = [h["doc_id"] for h in final["hits"]]
+    assert hits == [i for i, _ in graph.anchored_fusion(lists[0], lists)]
+    assert hits[:graph.ANCHOR_KEEP] == lists[0][:graph.ANCHOR_KEEP]  # the anchor's top 5 are never pushed out
     assert all(h["snippet"] for h in final["hits"])
+
+
+def test_anchored_fusion_keeps_the_anchor_top_and_fills_by_rrf():
+    anchor = [f"a{i}" for i in range(10)]
+    other = [f"x{i}" for i in range(10)]  # two other searches agree on x*, so plain RRF would rank x* above a5-a9
+    fused = graph.anchored_fusion(anchor, [anchor, other, other], k=10, keep=5)
+    ids = [i for i, _ in fused]
+    assert ids[:5] == anchor[:5] and len(ids) == 10 and len(set(ids)) == 10
+    assert ids[5:] == other[:5]  # the free places go to the best RRF documents not already chosen
+    assert [i for i, _ in graph.anchored_fusion([], [other])] == other  # no anchor: plain RRF
+
+
+def test_clean_query_removes_invented_quoted_names_and_operators():
+    seen = "Question: security review meeting for a financial services customer\n1. [fireflies] Cascade Financial: ..."
+    q = '"Northbridge Capital Markets" OR "Cascade Financial" audit log retention'
+    assert graph.clean_query(q, seen) == "Cascade Financial audit log retention"
+    assert graph.clean_query('"Pocket Fathom Labs" OR "Contoso"', seen) == ""  # nothing usable left
+    assert graph.clean_query("audit log retention AND backups", seen) == "audit log retention backups"
+    assert graph.clean_query("rollback order of operations", seen) == "rollback order of operations"
+
+
+def test_invented_names_are_cleaned_before_searching():
+    events, model, backend, *_ = run_agent([
+        planner_reply(("search_meetings", '"Northbridge Capital" OR perf-canary rollback'),
+                      ("search_docs", '"Contoso Labs"')),
+        planner_reply(text="DONE")])
+    final = events[-1][1]
+    assert [c[0] for c in backend.calls[1:]] == ["perf-canary rollback"]  # the all-invented query was dropped
+    assert "queries-cleaned-round-1-2" in final["notes"]
+
+
+def test_planner_sees_the_anchor_results():
+    events, model, *_ = run_agent([planner_reply(text="DONE")])
+    first = model.requests[0]["messages"][1]["content"]
+    assert "Who owns the perf-canary rollback?" in first and "snippet of Doc" in first
+    final = events[-1][1]
+    # DONE in round 1 = the anchor results are enough: no further search, no fallback
+    assert len(final["searches"]) == 1 and final["stop_reason"] == "planner-done"
+    assert len(final["hits"]) == graph.K and final["llm_calls"] == 2
 
 
 def test_search_budget_caps_calls_and_answers_every_call():
@@ -248,10 +291,12 @@ def test_planner_failure_falls_back_to_the_r3_search():
     assert "planner-failed-round-1" in final["notes"] and final["answer"]
 
 
-def test_planner_without_tool_call_falls_back():
-    events, model, backend, *_ = run_agent([planner_reply(text="I think the answer is...")])
+def test_planner_without_tool_call_falls_back_only_without_evidence():
+    backend = FakeBackend(fail_all=True)  # the anchor (search_all) fails, so there is no evidence yet
+    events, model, backend, *_ = run_agent([planner_reply(text="I think the answer is...")], backend=backend)
     final = events[-1][1]
-    assert backend.calls[0][1] is None and "planner-no-tool-call-fallback" in final["notes"]
+    assert "anchor-failed" in final["notes"] and "planner-no-tool-call-fallback" in final["notes"]
+    assert [c[1] for c in backend.calls] == [None, None]  # anchor, then the fallback R3 search
     assert len(model.requests) == 1
 
 
