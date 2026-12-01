@@ -187,7 +187,8 @@ def build_services() -> Services:
 
     guarded_config = {**config, "pipeline": "guarded", "prompt": "answer.py GUARDED_SYSTEM_PROMPT (R6)",
                       "verifier": gateway.resolve(gv.VERIFIER), "max_attempts": MAX_ATTEMPTS,
-                      "min_quote_words": gq.MIN_QUOTE_WORDS,
+                      "min_quote_words": gq.MIN_QUOTE_WORDS, "short_quote_rule": "whole document line, "
+                      f"at least {gq.MIN_LINE_WORDS} words",
                       "quote_match": "exact after case/space/punctuation normalising",
                       "on_final_failure": "keep supported sentences; none left -> refuse"}
 

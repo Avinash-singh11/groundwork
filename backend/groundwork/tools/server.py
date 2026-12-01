@@ -104,7 +104,8 @@ def build_server(backend: SearchBackend) -> MCPServer:
 
     server.add_tool(verify_quote, name="verify_quote",
                     description="Check that a quote appears word for word in a document (case, spacing and "
-                                "punctuation ignored; at least 5 words). Returns found true/false and why not.")
+                                "punctuation ignored; at least 5 words, or a whole line of the document). Returns found true/false "
+                                "and why not.")
     return server
 
 

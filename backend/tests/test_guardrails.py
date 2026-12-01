@@ -65,6 +65,33 @@ def test_quote_check_found_short_missing_and_not_retrieved():
     assert [q.reason.split(" (")[0] for q in quotes] == ["", "too short", "not in document", "document not retrieved"]
 
 
+BUCKETS = ("Prompt length buckets are defined in **tokens** (not characters):\n"
+           "- `short`: `<128`\n- `medium`: `128–1024`\n- `long`: `>1024`\n| p99 | 1280 ms |")
+
+
+def test_short_quote_that_is_a_whole_line_is_found():
+    """R6 probe regression (qst_0424): exact list lines were rejected as too short and the right answer refused."""
+    docs = [{"doc_id": A, "content": BUCKETS}]
+    quotes = [gq.Quote(A, "- short: <128"), gq.Quote(A, "- medium: `128–1024`"), gq.Quote(A, "long: >1024")]
+    assert [q.found for q in gq.check_quotes(quotes, docs)] == [True, True, True]
+
+
+def test_short_fragment_of_a_line_is_still_rejected():
+    docs = [{"doc_id": A, "content": DOC_A}]
+    q = gq.check_quotes([gq.Quote(A, "Priya Shah, platform team")], docs)[0]  # 4 words, not a whole line
+    assert not q.found and "not a whole line" in q.reason
+    one_word = gq.check_quotes([gq.Quote(A, "short")], [{"doc_id": A, "content": "short\nlong"}])[0]
+    assert not one_word.found  # a one-word line proves nothing
+
+
+def test_comparison_symbols_and_number_boundaries_count():
+    docs = [{"doc_id": A, "content": BUCKETS}]
+    flipped = gq.check_quotes([gq.Quote(A, "short: >128"), gq.Quote(A, "long: <1024")], docs)
+    assert [q.found for q in flipped] == [False, False]  # "<" and ">" are not the same fact
+    assert not gq.quote_found("p99 128", "| p99 | 1280 ms |")  # a number never matches inside a longer one
+    assert gq.quote_found("short: < 128", "- `short`: `<128`")  # spacing around symbols doesn't matter
+
+
 def test_quote_across_a_line_break_is_found():
     q = gq.check_quotes([gq.Quote(A, "Priya Shah, platform team. The rollback takes about 15 minutes")], DOCS)[0]
     assert q.found
