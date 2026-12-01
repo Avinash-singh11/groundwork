@@ -1,0 +1,1 @@
+python evals/run_answers.py --run-id R3-hybrid-fixed --api http://backend:8000 --pipeline hybrid --hardware Oracle VM A1.Flex 4 OCPU (ARM)

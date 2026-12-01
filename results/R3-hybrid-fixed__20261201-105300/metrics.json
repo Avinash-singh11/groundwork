@@ -1,0 +1,84 @@
+{
+  "run_folder": "R3-hybrid-fixed__20261201-105300",
+  "config": {
+    "run_id": "R3-hybrid-fixed",
+    "retriever": "API pipeline hybrid",
+    "k": 10,
+    "slice": "dev",
+    "limit": 0,
+    "answerer": "gemini/gemini-3.5-flash-lite",
+    "judge": "cerebras/gpt-oss-120b",
+    "max_doc_chars": 8000,
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+    "warmup_queries": 0,
+    "api": "http://backend:8000",
+    "pipeline": "hybrid",
+    "server": {
+      "default_pipeline": "hybrid",
+      "commit": "5258774",
+      "answerer": "gemini/gemini-3.5-flash-lite",
+      "provider": "Google AI Studio, free tier",
+      "pipelines": {
+        "hybrid": {
+          "retriever": "hybrid-fixed",
+          "k": 10,
+          "depth_per_list": 50,
+          "rrf_k": 60,
+          "ef_search": 250,
+          "reranker": null,
+          "embedding_model": "BAAI/bge-small-en-v1.5"
+        },
+        "agent": {
+          "pipeline": "agent",
+          "retriever": "hybrid-fixed via MCP tools (no reranker)",
+          "k": 10,
+          "fusion": "RRF k60 over the agent's searches",
+          "budget": {
+            "max_searches": 3,
+            "max_llm_calls": 4,
+            "max_plan_rounds": 2,
+            "deadline_s": 30.0
+          },
+          "planner": "gemini/gemini-3.5-flash-lite",
+          "mcp_url": "http://mcp:8001/mcp"
+        }
+      }
+    }
+  },
+  "metrics": {
+    "n_questions": 100,
+    "overall": 0.6066527777777778,
+    "correctness": 0.7,
+    "completeness": 0.650230397621702,
+    "answer_doc_recall": 0.6344562647754137,
+    "extra_docs_per_question": 0.7340425531914894,
+    "overall_by_type": {
+      "basic": 0.7943,
+      "completeness": 0.25,
+      "conflicting_info": 0.7714,
+      "constrained": 0.8068,
+      "high_level": 0.0,
+      "info_not_found": 1.0,
+      "intra_document_reasoning": 0.8333,
+      "miscellaneous": 0.5625,
+      "project_related": 0.4299,
+      "semantic": 0.3033
+    },
+    "latency_ms_p50": 1772.0,
+    "latency_ms_p95": 4607.509999999999,
+    "answer_ms_p50": null,
+    "ttft_ms_p50": 1375.3,
+    "ttft_ms_p95": 2013.2449999999997,
+    "retrieval_recall": 0.6696217494089834,
+    "llm_calls_per_question": 1.0,
+    "searches_per_question": null,
+    "agent_stop_reasons": {},
+    "agent_fallbacks": 0,
+    "answer_cost_usd_per_question": 0.005706968999999999,
+    "judge_calls_total": 602,
+    "judge_tokens_total": 468807,
+    "judge_tokens_per_question": 4688.07,
+    "judge_output_tokens_total": 117301,
+    "judge_cost_usd_total": 0.21100285000000002
+  }
+}
