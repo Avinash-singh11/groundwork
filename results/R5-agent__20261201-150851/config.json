@@ -1,0 +1,45 @@
+{
+  "run_id": "R5-agent",
+  "retriever": "API pipeline agent",
+  "k": 10,
+  "slice": "dev",
+  "limit": 0,
+  "answerer": "gemini/gemini-3.5-flash-lite",
+  "judge": "cerebras/gpt-oss-120b",
+  "max_doc_chars": 8000,
+  "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+  "warmup_queries": 0,
+  "api": "http://backend:8000",
+  "pipeline": "agent",
+  "server": {
+    "default_pipeline": "hybrid",
+    "commit": "5258774",
+    "answerer": "gemini/gemini-3.5-flash-lite",
+    "provider": "Google AI Studio, free tier",
+    "pipelines": {
+      "hybrid": {
+        "retriever": "hybrid-fixed",
+        "k": 10,
+        "depth_per_list": 50,
+        "rrf_k": 60,
+        "ef_search": 250,
+        "reranker": null,
+        "embedding_model": "BAAI/bge-small-en-v1.5"
+      },
+      "agent": {
+        "pipeline": "agent",
+        "retriever": "hybrid-fixed via MCP tools (no reranker)",
+        "k": 10,
+        "fusion": "RRF k60 over the agent's searches",
+        "budget": {
+          "max_searches": 3,
+          "max_llm_calls": 4,
+          "max_plan_rounds": 2,
+          "deadline_s": 30.0
+        },
+        "planner": "gemini/gemini-3.5-flash-lite",
+        "mcp_url": "http://mcp:8001/mcp"
+      }
+    }
+  }
+}
