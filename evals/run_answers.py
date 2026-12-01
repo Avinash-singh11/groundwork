@@ -9,7 +9,8 @@ Saves progress after every question, so a run stopped by a daily rate limit resu
 Two ways to get the answers:
   local (default)  R0: SQLite keyword search + one answer call, in this process (laptop).
   --api URL        Day 8: POST each question to the Groundwork API (/api/ask) and read its SSE stream, so the run
-                   measures exactly what the live system serves. --pipeline hybrid = R3, --pipeline agent = R5.
+                   measures exactly what the live system serves. --pipeline hybrid = R3, --pipeline agent = R5,
+                   --pipeline guarded = R6 (the answer scored is done.answer: the text after the guardrails).
                    The server's settings (GET /api/config: pipeline, budget, models, commit) go into config.json.
                    The API's rate limit must be off for the run (RATE_LIMIT_PER_IP_HOUR=0, RATE_LIMIT_PER_DAY=0).
 
@@ -18,10 +19,13 @@ Usage:
   python evals/run_answers.py --run-id probe --limit 5 --results-dir <somewhere else>
   python evals/run_answers.py --resume results/R0-bm25__20261122-090000
   python evals/run_answers.py --run-id R5-agent --api http://backend:8000 --pipeline agent --hardware "..."
+  python evals/run_answers.py --run-id R6-probe --api http://backend:8000 --pipeline guarded --per-type 2 ...
+      (--per-type N: N questions of every type from the slice, picked with a fixed seed: a probe across all types)
 """
 import argparse
 import json
 import platform
+import random
 import sys
 import time
 from collections import Counter, defaultdict
@@ -37,12 +41,16 @@ from run_retrieval import QUESTIONS, ROOT, DEV_SLICE, WARMUP_QUERIES, fmt, mean,
 from groundwork.llm import answer as answer_mod  # noqa: E402
 from groundwork.llm.answer import answer, strip_citations  # noqa: E402
 from groundwork.llm.gateway import resolve  # noqa: E402
+from groundwork.guardrails import verify as guard_verify  # noqa: E402
 from groundwork.retrieval.keyword import connect, fetch_docs, search  # noqa: E402
 import judge as judge_mod  # noqa: E402
 from judge import judge_completeness, judge_correctness  # noqa: E402
 
 
-def load_questions(slice_name: str, limit: int) -> list[dict]:
+PROBE_SEED = 9  # fixed: a --per-type probe always picks the same questions
+
+
+def load_questions(slice_name: str, limit: int, per_type: int = 0) -> list[dict]:
     rows = pq.read_table(
         QUESTIONS,
         columns=["question_id", "question_type", "question", "expected_doc_ids", "gold_answer", "answer_facts"],
@@ -51,6 +59,12 @@ def load_questions(slice_name: str, limit: int) -> list[dict]:
         wanted = set(json.loads(DEV_SLICE.read_text())["question_ids"])
         rows = [r for r in rows if r["question_id"] in wanted]
     rows.sort(key=lambda r: r["question_id"])
+    if per_type:  # stratified probe: the same N questions of every type each time (never "the first N")
+        rng, picked = random.Random(PROBE_SEED), []
+        for t in sorted({r["question_type"] for r in rows}):
+            of_type = [r for r in rows if r["question_type"] == t]
+            picked += rng.sample(of_type, min(per_type, len(of_type)))
+        rows = sorted(picked, key=lambda r: r["question_id"])
     return rows[:limit] if limit else rows
 
 
@@ -63,7 +77,7 @@ def ask_api(url: str, question: str, pipeline: str) -> dict:
     import httpx
 
     t0 = time.perf_counter()
-    sources, parts, done, first = [], [], None, None
+    sources, parts, done, first, checks, retracted = [], [], None, None, [], []
     with httpx.stream("POST", f"{url}/api/ask", json={"question": question, "pipeline": pipeline},
                       headers={"Accept": "text/event-stream"}, timeout=httpx.Timeout(10.0, read=300.0)) as r:
         if r.status_code != 200:
@@ -81,6 +95,11 @@ def ask_api(url: str, question: str, pipeline: str) -> dict:
                 elif event == "token":
                     first = first or time.perf_counter()
                     parts.append(payload["text"])
+                elif event == "verify":  # R6: the evidence check of the text streamed so far
+                    checks.append(payload)
+                elif event == "retract":  # R6: that text failed and is withdrawn; the retry streams next
+                    retracted.append("".join(parts))
+                    parts = []
                 elif event == "done":
                     done = payload
                 elif event == "error":
@@ -88,7 +107,9 @@ def ask_api(url: str, question: str, pipeline: str) -> dict:
                 event, data = None, []
     if done is None:
         raise ApiError("stream ended without a done event")
-    return {"answer": "".join(parts), "sources": sources, "done": done,
+    # R6: done.answer is the final text (it can differ from the stream when failed sentences were removed)
+    return {"answer": done.get("answer", "".join(parts)), "sources": sources, "done": done,
+            "checks": checks, "retracted": retracted,
             "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
             "ttft_ms": round((first - t0) * 1000, 1) if first else None}
 
@@ -109,6 +130,9 @@ def run_one_api(url: str, pipeline: str, q: dict) -> dict:
         a = done["agent"]
         rec.update(agent_searches=a["searches"], agent_rounds=a["planning_rounds"], agent_stop=a["stop_reason"],
                    agent_notes=a["notes"], standalone_question=a["standalone_question"])
+    if "guardrails" in done:  # R6: the record, the verified quotes, every check and every withdrawn draft
+        rec.update(guardrails=done["guardrails"], evidence=done["evidence"], checks=res["checks"],
+                   retracted=res["retracted"])
     return score(q, rec)
 
 
@@ -195,6 +219,7 @@ def aggregate(per_q: list[dict]) -> dict:
         "searches_per_question": mean([len(r["agent_searches"]) for r in per_q if "agent_searches" in r]),
         "agent_stop_reasons": dict(Counter(r["agent_stop"] for r in per_q if "agent_stop" in r)),
         "agent_fallbacks": sum(1 for r in per_q for n in r.get("agent_notes", []) if "fallback" in n or "failed" in n),
+        **guardrail_metrics(per_q),
         "answer_cost_usd_per_question": None if None in costs else mean(costs),
         "judge_calls_total": sum(r["judge_usage"].get("calls", 0) for r in per_q),
         "judge_tokens_total": sum(judge_tokens),
@@ -202,6 +227,32 @@ def aggregate(per_q: list[dict]) -> dict:
         "judge_output_tokens_total": sum(r["judge_usage"].get("output_tokens", 0) for r in per_q),
         "judge_cost_usd_total": sum(r["judge_usage"].get("cost_usd", 0.0) for r in per_q),
     }
+
+
+def guardrail_metrics(per_q: list[dict]) -> dict:
+    """R6 only (empty for other runs). Refusal = forced by the guardrails or written by the model itself."""
+    g = [r for r in per_q if "guardrails" in r]
+    if not g:
+        return {}
+    refused = lambda r: r["guardrails"]["outcome"] == "refused" or r["guardrails"]["model_refused"]  # noqa: E731
+    nf = [r for r in g if r["question_type"] == "info_not_found"]
+    answerable = [r for r in g if r["question_type"] != "info_not_found"]
+    quotes = sum(r["guardrails"]["quotes"] for r in g)
+    sentences = sum(r["guardrails"]["sentences"] for r in g)
+    return {"guardrails": {
+        "outcomes": dict(Counter(r["guardrails"]["outcome"] for r in g)),
+        "passed_first_rate": mean([1.0 if r["guardrails"]["passed_first"] else 0.0 for r in g]),
+        "retry_rate": mean([1.0 if r["guardrails"]["retried"] else 0.0 for r in g]),
+        "quote_found_rate": sum(r["guardrails"]["quotes_found"] for r in g) / quotes if quotes else None,
+        "sentence_supported_rate": (sum(r["guardrails"]["sentences_supported"] for r in g) / sentences
+                                    if sentences else None),
+        "refusal_rate": mean([1.0 if refused(r) else 0.0 for r in g]),
+        "refused_info_not_found": f"{sum(refused(r) for r in nf)}/{len(nf)}",
+        "refused_answerable": f"{sum(refused(r) for r in answerable)}/{len(answerable)}",
+        "verifier_errors": sum(1 for r in g if r["guardrails"]["verifier_error"]),
+        "verify_ms_p50": pct([r["guardrails"]["verify_ms"] for r in g], 50),
+        "verifier_tokens_per_question": mean([r["guardrails"]["verifier_tokens"] for r in g]),
+    }}
 
 
 def write_summary(path: Path, run_id: str, cfg: dict, m: dict) -> None:
@@ -236,6 +287,7 @@ def write_summary(path: Path, run_id: str, cfg: dict, m: dict) -> None:
            f"| Agent stop reasons | {m['agent_stop_reasons']} |",
            f"| Agent fallbacks / failed steps | {m['agent_fallbacks']} |"]
           if m.get("searches_per_question") is not None else []),
+        *guardrail_rows(m.get("guardrails")),
         f"| Answer cost per question (list price, USD) | {'n/a' if cost is None else f'{cost:.5f}'} |",
         f"| Judge calls / tokens (total) | {m['judge_calls_total']} / {m['judge_tokens_total']} |",
         f"| Judge cost, whole run (list price, USD) | {m.get('judge_cost_usd_total', 0.0):.4f} |",
@@ -250,6 +302,19 @@ def write_summary(path: Path, run_id: str, cfg: dict, m: dict) -> None:
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
+def guardrail_rows(g: dict | None) -> list[str]:
+    if not g:
+        return []
+    return [f"| Guardrail outcomes | {g['outcomes']} |",
+            f"| Passed the check first time | {fmt(g['passed_first_rate'])} |",
+            f"| Retried once | {fmt(g['retry_rate'])} |",
+            f"| Quotes found word for word | {fmt(g['quote_found_rate'])} |",
+            f"| Sentences supported (final answers) | {fmt(g['sentence_supported_rate'])} |",
+            f"| Refused: info_not_found / answerable | {g['refused_info_not_found']} / {g['refused_answerable']} |",
+            f"| Verifier errors (answer kept, unverified) | {g['verifier_errors']} |",
+            f"| Verify time p50 (ms) | {fmt(g['verify_ms_p50'], 0)} |"]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-id")
@@ -259,7 +324,9 @@ def main() -> None:
     ap.add_argument("--k", type=int, default=10, help="documents given to the answerer")
     ap.add_argument("--results-dir", default=str(ROOT / "results"))
     ap.add_argument("--api", default="", help="Groundwork API base URL, e.g. http://backend:8000 (Day 8)")
-    ap.add_argument("--pipeline", choices=["hybrid", "agent"], default="hybrid", help="with --api: R3 or R5")
+    ap.add_argument("--pipeline", choices=["hybrid", "agent", "guarded"], default="hybrid",
+                    help="with --api: R3, R5 or R6")
+    ap.add_argument("--per-type", type=int, default=0, help="probe: N questions of every type (fixed seed)")
     ap.add_argument("--hardware", default="", help="where the run (and, with --api, the API) runs")
     args = ap.parse_args()
 
@@ -274,6 +341,7 @@ def main() -> None:
         run_dir = results_dir / f"{args.run_id}__{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}"
         cfg = {
             "run_id": args.run_id, "retriever": "keyword", "k": args.k, "slice": args.slice, "limit": args.limit,
+            "per_type": args.per_type, "probe_seed": PROBE_SEED if args.per_type else None,
             "answerer": resolve("answerer"), "judge": resolve("judge"),
             "max_doc_chars": answer_mod.MAX_DOC_CHARS,
             "hardware": args.hardware or f"laptop ({platform.processor() or platform.machine()})",
@@ -295,7 +363,11 @@ def main() -> None:
         (run_dir / "command.txt").write_text(" ".join([Path(sys.executable).name, *sys.argv]) + "\n")
         prompts = run_dir / "prompts"
         prompts.mkdir()
-        (prompts / "answer_system.txt").write_text(answer_mod.SYSTEM_PROMPT, encoding="utf-8")
+        guarded = cfg.get("pipeline") == "guarded"
+        (prompts / "answer_system.txt").write_text(
+            answer_mod.GUARDED_SYSTEM_PROMPT if guarded else answer_mod.SYSTEM_PROMPT, encoding="utf-8")
+        if guarded:
+            (prompts / "verifier_support.txt").write_text(guard_verify.SUPPORT_PROMPT, encoding="utf-8")
         (prompts / "judge_correctness.txt").write_text(judge_mod.ANSWER_WHOLISTIC_EVALUATION_PROMPT, encoding="utf-8")
         (prompts / "judge_fact.txt").write_text(judge_mod.INDIVIDUAL_FACT_VALIDATOR_PROMPT, encoding="utf-8")
     if (run_dir / "metrics.json").exists():
@@ -303,7 +375,7 @@ def main() -> None:
 
     pq_file = run_dir / "per_question.jsonl"
     done = {json.loads(l)["question_id"] for l in pq_file.open(encoding="utf-8")} if pq_file.exists() else set()
-    questions = load_questions(cfg["slice"], cfg["limit"])
+    questions = load_questions(cfg["slice"], cfg["limit"], cfg.get("per_type", 0))
     todo = [q for q in questions if q["question_id"] not in done]
     print(f"{run_dir.name}: {len(done)} done, {len(todo)} to go", flush=True)
 

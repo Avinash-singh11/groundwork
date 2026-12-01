@@ -29,11 +29,25 @@ export function TurnView({ turn, first, focused, canFocus, onFocus, activeDoc, o
       ? "pending"
       : status === "answering"
         ? "running"
-        : status === "done"
+        : status === "done" || status === "checking"
           ? "done"
           : turn.retrieveMs === null
             ? "pending"
             : "failed";
+  // R6 guarded pipeline: the evidence check is a third step (other pipelines never send it).
+  const guard = turn.done?.guardrails;
+  const guarded = status === "checking" || guard !== undefined || (turn.retracted ?? 0) > 0;
+  const checked: StepState =
+    status === "checking"
+      ? "running"
+      : guard
+        ? guard.outcome === "passed" || guard.outcome === "pruned"
+          ? "done"
+          : "failed"
+        : status === "answering" || status === "searching"
+          ? "pending"
+          : "failed";
+  const number = new Map(turn.sources.map((s, i) => [s.doc_id, i + 1]));
 
   return (
     <article
@@ -82,7 +96,13 @@ export function TurnView({ turn, first, focused, canFocus, onFocus, activeDoc, o
                   : "Answer failed"
                 : "Answer"}
         </Step>
+        {guarded ? <Step state={checked}>{checkLabel(turn)}</Step> : null}
       </ol>
+      {status === "answering" && turn.retracted ? (
+        <p className="mt-3 text-[12.5px] text-muted">
+          The first answer had a sentence its quotes did not support. Rewriting it once with that feedback.
+        </p>
+      ) : null}
 
       <div className="mt-7">
         {turn.text || status === "answering" ? (
@@ -102,6 +122,31 @@ export function TurnView({ turn, first, focused, canFocus, onFocus, activeDoc, o
           </div>
         ) : null}
       </div>
+
+      {turn.done?.evidence && turn.done.evidence.length > 0 ? (
+        <section className="mt-6" aria-label="Verified quotes">
+          <h3 className="mb-2 text-[10.5px] font-medium tracking-[0.06em] text-faint uppercase">
+            Verified quotes · found word for word in the source
+          </h3>
+          <ul className="space-y-2">
+            {turn.done.evidence.map((e, i) => (
+              <li key={i} className="flex items-start gap-2.5 text-[13px] leading-relaxed">
+                <button
+                  type="button"
+                  className={`cite mt-[3px] shrink-0 ${activeDoc === e.doc_id ? "cite-active" : ""}`}
+                  onMouseEnter={() => onHoverDoc(e.doc_id)}
+                  onMouseLeave={() => onHoverDoc(null)}
+                  onClick={() => onSelectDoc(e.doc_id)}
+                  aria-label={`Source ${number.get(e.doc_id) ?? "?"}`}
+                >
+                  {number.get(e.doc_id) ?? "?"}
+                </button>
+                <blockquote className="border-l-2 border-line pl-3 text-fg/80">{e.quote}</blockquote>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {turn.error ? (
         <div className="mt-6 flex items-start gap-2.5 rounded-md border border-danger/30 bg-danger/[0.06] px-3.5 py-3 text-[13px]">
@@ -124,6 +169,18 @@ export function TurnView({ turn, first, focused, canFocus, onFocus, activeDoc, o
       {turn.done ? <RunStats done={turn.done} /> : null}
     </article>
   );
+}
+
+/** The R6 evidence check's step label: running, or what the guardrails did. */
+function checkLabel(turn: Turn): string {
+  const g = turn.done?.guardrails;
+  if (!g) return turn.status === "checking" ? (turn.retracted ? "Checking the rewritten answer" : "Checking quotes") : "Quote check";
+  if (g.outcome === "passed")
+    return g.model_refused ? "Checked: not in the documents" : g.retried ? "Quotes verified after one rewrite" : "Quotes verified";
+  if (g.outcome === "pruned")
+    return `${g.sentences_removed} unsupported ${g.sentences_removed === 1 ? "sentence" : "sentences"} removed`;
+  if (g.outcome === "refused") return "No verifiable evidence: refused";
+  return "Not verified (checker unavailable)";
 }
 
 function Question({ first, children }: { first: boolean; children: ReactNode }) {

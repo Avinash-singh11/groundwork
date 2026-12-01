@@ -18,7 +18,8 @@
             remaining documents by RRF (rrf k 60) over every search. Reads their full text with get_document and
             sends the `sources` event.
   draft     the unchanged R0/R3 answer prompt over those 10 documents, streamed token by token.
-  verify    pass-through in R5: the quote checks, refusals and the retry-once loop are the R6 guardrails rung.
+  verify    pass-through: the R6 guardrails (groundwork/guardrails) are measured on the R3 hybrid search as the API's
+            "guarded" pipeline, because R5 measured below R3 (decision 2026-12-02); the agent keeps its R5 shape.
 
 Budget (per question; Budget below): at most 3 searches (the anchor counts), 4 LLM calls (rewrite + planning
 rounds + draft) and 2 planning rounds; after 30 s no new planning round starts (the answer is still written). A step

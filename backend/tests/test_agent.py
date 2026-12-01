@@ -125,11 +125,26 @@ def run_agent(replies, history=None, backend=None, pieces=None, budget=graph.Bud
 
 # --- the MCP server ---
 
+def test_verify_quote_tool_checks_word_for_word():
+    """R6: the guardrails' quote check as an MCP tool."""
+    backend = FakeBackend()
+    backend.docs[3]["content"] = "Rollback owner for perf-canary: Priya Shah, platform team."
+    with ToolClient(build_server(backend)) as tools:
+        ok = tools.call("verify_quote", {"doc_id": doc_id(3), "quote": "rollback owner for PERF canary: Priya  Shah"})
+        wrong = tools.call("verify_quote", {"doc_id": doc_id(3), "quote": "rollback owner for perf-canary: Raj Shah"})
+        short = tools.call("verify_quote", {"doc_id": doc_id(3), "quote": "Priya Shah"})
+        missing = tools.call("verify_quote", {"doc_id": "dsid_" + "f" * 32, "quote": "any five words at all"})
+    assert ok == {"doc_id": doc_id(3), "found": True, "reason": None}
+    assert wrong["found"] is False and wrong["reason"] == "not in document"
+    assert short["found"] is False and short["reason"].startswith("too short")
+    assert missing == {"doc_id": "dsid_" + "f" * 32, "found": False, "reason": "no document with this id"}
+
+
 def test_server_lists_search_tools_with_schemas_and_filters_by_source():
     backend = FakeBackend()
     with ToolClient(build_server(backend)) as tools:
         listed = {t["name"]: t for t in tools.list_tools()}
-        assert set(listed) == set(SEARCH_TOOLS) | {"get_document"}
+        assert set(listed) == set(SEARCH_TOOLS) | {"get_document", "verify_quote"}
         assert listed["search_tickets"]["input_schema"]["required"] == ["query"]
         res = tools.call("search_tickets", {"query": "rollback", "k": 5})
     assert backend.calls == [("rollback", ["linear", "jira", "github"], 5)]

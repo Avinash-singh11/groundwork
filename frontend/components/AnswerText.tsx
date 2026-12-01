@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo } from "react";
+import { answerBody } from "@/lib/evidence";
 import { holdBackPartial, parseBlocks, parseInline, type Inline } from "@/lib/markdown";
 import type { Source } from "@/lib/types";
 
@@ -15,7 +16,8 @@ interface Props {
 
 /** The answer with [dsid_...] citations shown as numbered chips; the number = the source's place in the list. */
 export function AnswerText({ text, streaming, sources, activeDoc, onHoverDoc, onSelectDoc }: Props) {
-  const visible = streaming ? holdBackPartial(text) : text;
+  // R6: the EVIDENCE block of quotes is not answer text (the verified quotes are listed under the answer).
+  const visible = streaming ? holdBackPartial(answerBody(text, true)) : answerBody(text);
   const blocks = useMemo(() => parseBlocks(visible), [visible]);
   const number = useMemo(() => new Map(sources.map((s, i) => [s.doc_id, i + 1])), [sources]);
 

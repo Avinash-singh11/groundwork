@@ -10,7 +10,7 @@ Tools (each search = the R3 hybrid search: BM25 + vector, RRF k 60, depth 50, fi
   search_email     gmail                             get_document     full text of one document
   search_tickets   linear, jira, github
   search_docs      google_drive, confluence
-verify_quote arrives with the guardrails rung (R6).
+  verify_quote     R6: is this quote word for word in that document? (the guardrails' code check, as a tool)
 
 Each search returns the top documents with a ~300-character snippet (no full text: the planner only needs enough
 to judge relevance, and full documents would fill its context). get_document returns the full text for the answer.
@@ -88,6 +88,23 @@ def build_server(backend: SearchBackend) -> MCPServer:
 
     server.add_tool(get_document, name="get_document",
                     description="Read the full text of one document by its id (from a search result).")
+
+    def verify_quote(doc_id: Annotated[str, Field(pattern=r"^dsid_[0-9a-f]{32}$", description="The cited document id.")],
+                     quote: Annotated[str, Field(min_length=1, max_length=2000,
+                                                 description="The text claimed to be copied from it.")]) -> dict:
+        # Same rule as the guardrails (groundwork/guardrails/quotes.py): exact after case/space/punctuation
+        # normalising, at least MIN_QUOTE_WORDS words.
+        from groundwork.guardrails.quotes import Quote, check_quotes
+
+        docs = backend.get_document(doc_id)
+        if not docs:
+            return {"doc_id": doc_id, "found": False, "reason": "no document with this id"}
+        q = check_quotes([Quote(doc_id=doc_id, text=quote)], docs)[0]
+        return {"doc_id": doc_id, "found": q.found, "reason": q.reason or None}
+
+    server.add_tool(verify_quote, name="verify_quote",
+                    description="Check that a quote appears word for word in a document (case, spacing and "
+                                "punctuation ignored; at least 5 words). Returns found true/false and why not.")
     return server
 
 

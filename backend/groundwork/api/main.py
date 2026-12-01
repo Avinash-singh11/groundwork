@@ -4,7 +4,14 @@
       sources  the 10 retrieved documents (id, source, title, BM25 rank, vector rank, snippet = ~300-character
                quote from the doc's best-matching chunk), sent before any answer text
       token    one piece of answer text, as the model writes it
-      done     cited doc ids, timings (retrieve, TTFT, total), tokens, list-price cost, Langfuse trace link
+      checking (pipeline "guarded" only) the answer text is complete and its evidence check has started
+      verify   (pipeline "guarded" only) the evidence check of the text just streamed: per quote found or not, per
+               sentence supported / unsupported / conflict / no_claim, passed true | false | null (= unverified)
+      retract  (pipeline "guarded" only) the streamed answer failed the check and is withdrawn: clear it; the retry's
+               tokens follow
+      done     cited doc ids, timings (retrieve, TTFT, total), tokens, list-price cost, Langfuse trace link;
+               "guarded" adds `answer` (the final text to show: it can differ from the streamed text when failed
+               sentences were removed), `evidence` (verified quotes of the cited docs) and `guardrails` (the record)
       error    a short message; the stream then ends
   GET  /api/health   database reachable -> {"status": "ok"}
   GET  /api/config   the pipelines this server runs and their settings (saved by the eval harness with each run)
@@ -19,7 +26,11 @@ Day 8 (R5): a second pipeline, the LangGraph agent (groundwork/agent/graph.py) s
 pipeline "hybrid" (R3) or "agent" (R5); omitted = the PIPELINE env value (default "hybrid"), so the live link serves
 only a measured configuration. history = earlier turns of the thread; only the agent uses it (follow-up rewrite).
 For the agent, `done.llm` totals every model call of the question and `done.agent` lists its searches.
-Guardrails (R6) and the semantic cache (R7) are later rungs and are not here yet.
+Day 9 (R6): pipeline "guarded" = the R3 hybrid search + the guardrails (groundwork/guardrails): the answer prompt asks
+for an EVIDENCE block of exact quotes; each quote is checked word for word in its document (code), each sentence is
+checked against the verified quotes by the support judge (role "verifier"); a failure is retried once with feedback;
+still failing: only supported sentences are kept, or the answer is refused when none are left.
+The semantic cache (R7) is a later rung and is not here yet.
 
 Run on the VM (inside infra/): docker compose up -d --build backend
 Tests on the laptop (fake search and model, no database): python -I -m pytest backend/tests
@@ -40,14 +51,17 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from groundwork.llm import gateway
 from groundwork.api.ratelimit import RateLimiter
-from groundwork.llm.answer import SYSTEM_PROMPT, build_messages, cited_ids
+from groundwork.guardrails import quotes as gq
+from groundwork.guardrails import verify as gv
+from groundwork.llm.answer import GUARDED_SYSTEM_PROMPT, SYSTEM_PROMPT, build_messages, cited_ids
 from groundwork.observability.tracing import make_client, step
 
 K = 10  # documents given to the answer model (same as the R0 answer run)
 STRATEGY = "fixed"  # decision 2026-11-28: fixed chunks for all later rungs
 ANSWERER = "answerer"  # role in configs/models.yaml
 PROVIDER = "Google AI Studio, free tier"  # written next to every latency number
-PIPELINES = ("hybrid", "agent")
+PIPELINES = ("hybrid", "guarded", "agent")
+MAX_ATTEMPTS = 2  # guarded: the first answer + one retry with feedback
 
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
@@ -63,7 +77,7 @@ class AskRequest(BaseModel):
     # Whitespace is stripped first, so "   " counts as empty.
     question: Question
     history: Annotated[list[Turn], Field(max_length=10)] = []  # oldest first; the agent reads the last 3
-    pipeline: Literal["hybrid", "agent"] | None = None  # None = the server's PIPELINE setting
+    pipeline: Literal["hybrid", "guarded", "agent"] | None = None  # None = the server's PIPELINE setting
 
 
 @dataclass
@@ -81,6 +95,9 @@ class Services:
     agent: Callable[[str, list[dict], Any, threading.Event], Iterator[tuple[str, Any]]] | None = None
     agent_config: dict = field(default_factory=dict)
     default_pipeline: str = "hybrid"
+    # Day 9 (R6): the support judge, messages -> LLMResult (role "verifier"); None = no guarded pipeline here.
+    verify: Callable[[list[dict]], Any] | None = None
+    guarded_config: dict = field(default_factory=dict)
 
 
 def build_services() -> Services:
@@ -164,12 +181,23 @@ def build_services() -> Services:
             with ToolClient(mcp_url) as tools:  # one MCP session per question
                 yield from graph.run(graph.AgentContext(tools=tools, parent=parent, cancel=cancel), question, history)
 
+    # R6: reasoning_effort low = the verifier thinks briefly (gpt-oss counts its reasoning against Groq's 8K TPM).
+    def verify(messages: list[dict]):
+        return gateway.complete(gv.VERIFIER, messages, reasoning_effort="low")
+
+    guarded_config = {**config, "pipeline": "guarded", "prompt": "answer.py GUARDED_SYSTEM_PROMPT (R6)",
+                      "verifier": gateway.resolve(gv.VERIFIER), "max_attempts": MAX_ATTEMPTS,
+                      "min_quote_words": gq.MIN_QUOTE_WORDS,
+                      "quote_match": "exact after case/space/punctuation normalising",
+                      "on_final_failure": "keep supported sentences; none left -> refuse"}
+
     default = os.environ.get("PIPELINE", "hybrid").strip() or "hybrid"
     if default not in PIPELINES or (default == "agent" and agent is None):
-        raise SystemExit(f"PIPELINE={default!r} is not usable (choose hybrid or agent; agent needs MCP_URL)")
+        raise SystemExit(f"PIPELINE={default!r} is not usable (choose hybrid, guarded or agent; agent needs MCP_URL)")
     return Services(langfuse=lf, retrieve=retrieve, stream=lambda msgs: gateway.Stream(ANSWERER, msgs),
                     trace_url=lambda tid: lf.get_trace_url(trace_id=tid), health=health, config=config, close=close,
-                    agent=agent, agent_config=agent_config, default_pipeline=default)
+                    agent=agent, agent_config=agent_config, default_pipeline=default, verify=verify,
+                    guarded_config=guarded_config)
 
 
 def ms(seconds: float) -> float:
@@ -182,7 +210,7 @@ def answer_events(svc: Services, question: str, history: list[dict] | None = Non
     t0 = time.perf_counter()
     pipeline = pipeline or svc.default_pipeline
     history = history or []
-    config = svc.agent_config if pipeline == "agent" else svc.config
+    config = {"agent": svc.agent_config, "guarded": svc.guarded_config}.get(pipeline, svc.config)
     # Trace input = the question only (earlier turns would make traces unreadable); their count goes in metadata.
     root = svc.langfuse.start_observation(
         name="answer-question", as_type="span", input=question,
@@ -201,6 +229,8 @@ def answer_events(svc: Services, question: str, history: list[dict] | None = Non
     try:
         if pipeline == "agent":
             yield from agent_answer_events(svc, root, question, history, t0, trace_url)
+        elif pipeline == "guarded":
+            yield from guarded_answer_events(svc, root, question, t0, trace_url)
         else:
             yield from hybrid_answer_events(svc, root, question, t0, trace_url)
     except GeneratorExit:  # the client closed the connection mid-answer
@@ -215,22 +245,25 @@ def answer_events(svc: Services, question: str, history: list[dict] | None = Non
         root.end()
 
 
-def hybrid_answer_events(svc: Services, root: Any, question: str, t0: float,
-                         trace_url: str | None) -> Iterator[ServerSentEvent]:
-    """R3 (the live configuration): one hybrid search, then one streamed answer."""
+def retrieve_events(svc: Services, root: Any, question: str, t0: float):
+    """The R3 hybrid search as one traced step, then the `sources` event. Returns (hits, docs, retrieve seconds)."""
     with step(root, "retrieve-documents", "retriever", input=question, metadata=svc.config) as obs:
         hits, docs = svc.retrieve(question, obs)
         obs.update(output=[{"doc_id": h["doc_id"], "title": h["title"]} for h in hits])
     retrieve_s = time.perf_counter() - t0
     yield ServerSentEvent(event="sources", data={"documents": hits, "retrieve_ms": ms(retrieve_s)})
+    return hits, docs, retrieve_s
 
-    messages = build_messages(question, docs)
+
+def stream_answer(svc: Services, root: Any, messages: list[dict], t0: float, name: str, prompt_label: str,
+                  system_prompt: str):
+    """One streamed answer call as a traced generation; yields `token` events.
+    Returns (LLMResult, first-token seconds since t0)."""
     call = svc.stream(messages)
     model_name = call.model_id.split("/", 1)[-1]  # "gemini/gemini-3.5-flash-lite" -> model name Langfuse shows
-    with step(root, "generate-answer", "generation", input=messages, model=model_name,
-              metadata={"provider": PROVIDER, "litellm_model": call.model_id,
-                        "prompt": "answer.py SYSTEM_PROMPT (R0, no guardrails)",
-                        "system_prompt_chars": len(SYSTEM_PROMPT)}) as gen:
+    with step(root, name, "generation", input=messages, model=model_name,
+              metadata={"provider": PROVIDER, "litellm_model": call.model_id, "prompt": prompt_label,
+                        "system_prompt_chars": len(system_prompt)}) as gen:
         first_s = None
         parts: list[str] = []
         pieces = iter(call)
@@ -247,13 +280,25 @@ def hybrid_answer_events(svc: Services, root: Any, question: str, t0: float,
         finally:
             pieces.close()  # stop reading the model's stream
         res = call.result
-        gen.update(output=res.text, completion_start_time=call.first_token_at,
-                   # Langfuse buckets must not overlap: "input" = uncached input only.
-                   usage_details={"input": res.input_tokens - res.cached_input_tokens,
-                                  "input_cached_tokens": res.cached_input_tokens, "output": res.output_tokens},
+        gen.update(output=res.text, completion_start_time=call.first_token_at, usage_details=usage(res),
                    cost_details={"total": res.cost_usd} if res.cost_usd is not None else None,
                    metadata={"retries": res.retries, "model_ttft_ms": ms(call.ttft_s or 0)})
+    return res, first_s
 
+
+def usage(res: Any) -> dict:
+    """Langfuse usage buckets must not overlap: "input" = uncached input only."""
+    return {"input": res.input_tokens - res.cached_input_tokens, "input_cached_tokens": res.cached_input_tokens,
+            "output": res.output_tokens}
+
+
+def hybrid_answer_events(svc: Services, root: Any, question: str, t0: float,
+                         trace_url: str | None) -> Iterator[ServerSentEvent]:
+    """R3 (the live configuration): one hybrid search, then one streamed answer."""
+    hits, docs, retrieve_s = yield from retrieve_events(svc, root, question, t0)
+    messages = build_messages(question, docs)
+    res, first_s = yield from stream_answer(svc, root, messages, t0, "generate-answer",
+                                            "answer.py SYSTEM_PROMPT (R0, no guardrails)", SYSTEM_PROMPT)
     cited = cited_ids(res.text, docs)
     total_s = time.perf_counter() - t0
     timings = {"retrieve_ms": ms(retrieve_s), "ttft_ms": ms(first_s) if first_s is not None else None,
@@ -265,6 +310,95 @@ def hybrid_answer_events(svc: Services, root: Any, question: str, t0: float,
                 "cached_input_tokens": res.cached_input_tokens, "output_tokens": res.output_tokens,
                 "cost_usd": res.cost_usd, "retries": res.retries},
         "trace_url": trace_url})
+
+
+def verify_step(svc: Services, root: Any, text: str, docs: list[dict], attempt: int) -> gv.Verdict:
+    """The two checks as traced steps under one verify-answer step: check-quotes (code), judge-support (LLM)."""
+    verifier = svc.guarded_config.get("verifier") or gv.VERIFIER
+    with step(root, "verify-answer", "guardrail", input={"attempt": attempt},
+              metadata={"verifier": verifier}) as vobs:
+        with step(vobs, "check-quotes", "guardrail", input=text) as obs:
+            v = gv.check_evidence(text, docs)
+            obs.update(output=[{"doc_id": q.doc_id, "quote": q.text, "found": q.found, "reason": q.reason}
+                               for q in v.quotes],
+                       metadata={"sentences": len(v.units), "min_quote_words": gq.MIN_QUOTE_WORDS},
+                       **({"level": "WARNING", "status_message": f"{len(v.bad_quotes)} quotes not found"}
+                          if v.bad_quotes else {}))
+
+        def judge(messages: list[dict]):
+            with step(vobs, "judge-support", "generation", input=messages, model=verifier.split("/", 1)[-1]) as gen:
+                res = svc.verify(messages)
+                gen.update(output=res.text, usage_details=usage(res),
+                           cost_details={"total": res.cost_usd} if res.cost_usd is not None else None,
+                           metadata={"retries": res.retries, "latency_s": res.latency_s})
+                return res
+
+        gv.judge_support(v, judge)
+        failing = [u.n for u in v.failing]
+        status = ({"level": "WARNING", "status_message": f"verifier failed: {v.error}"} if v.error else
+                  {"level": "WARNING", "status_message": f"sentences failed: {failing}"} if v.passed is False else {})
+        vobs.update(output={"passed": v.passed, "refused": v.refused, "failing_sentences": failing,
+                            "quotes_found": sum(q.found for q in v.quotes), "quotes": len(v.quotes)}, **status)
+    return v
+
+
+def guarded_answer_events(svc: Services, root: Any, question: str, t0: float,
+                          trace_url: str | None) -> Iterator[ServerSentEvent]:
+    """R6: the R3 search, an answer with exact quotes, the checks, one retry with feedback, then keep/prune/refuse."""
+    hits, docs, retrieve_s = yield from retrieve_events(svc, root, question, t0)
+    messages = build_messages(question, docs, GUARDED_SYSTEM_PROMPT)
+    answers, verdicts, first_s = [], [], None
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        label = "answer.py GUARDED_SYSTEM_PROMPT (R6)" + ("" if attempt == 1 else " + verifier feedback")
+        res, fs = yield from stream_answer(svc, root, messages, t0,
+                                           "generate-answer" if attempt == 1 else "retry-answer", label,
+                                           GUARDED_SYSTEM_PROMPT)
+        first_s = first_s if first_s is not None else fs
+        answers.append(res)
+        yield ServerSentEvent(event="checking", data={"attempt": attempt})  # the UI shows "Checking quotes"
+        v = verify_step(svc, root, res.text, docs, attempt)
+        verdicts.append(v)
+        yield ServerSentEvent(event="verify", data={"attempt": attempt, **v.summary()})
+        if v.passed is not False or attempt == MAX_ATTEMPTS:
+            break
+        yield ServerSentEvent(event="retract", data={"attempt": attempt, "reason": "evidence check failed"})
+        messages = messages + [{"role": "assistant", "content": res.text},
+                               {"role": "user", "content": gv.feedback(v)}]
+
+    v = verdicts[-1]
+    if v.passed is False:  # still failing after the retry: keep what is supported, or refuse
+        supported = [u for u in v.units if u.verdict == "supported"]
+        final, outcome = (gq.prune(v.body, v.units), "pruned") if supported else (gq.REFUSAL_TEXT, "refused")
+    else:
+        final, outcome = v.body, ("passed" if v.passed else "unverified")
+    cited = cited_ids(final, docs)
+    evidence = [{"doc_id": q.doc_id, "quote": q.text} for q in v.quotes if q.found and q.doc_id in cited]
+    verifier_calls = [x.llm for x in verdicts if x.llm is not None]
+    record = {
+        "outcome": outcome,  # passed | pruned | refused | unverified
+        "attempts": len(answers), "retried": len(answers) > 1,
+        "passed_first": verdicts[0].passed, "passed_final": v.passed,
+        "model_refused": v.refused,  # the answer itself says it cannot be answered from the documents
+        "quotes": len(v.quotes), "quotes_found": sum(q.found for q in v.quotes),
+        "sentences": len(v.units), "sentences_supported": sum(u.verdict == "supported" for u in v.units),
+        "sentences_failed": len(v.failing), "sentences_removed": len(v.failing) if outcome == "pruned" else 0,
+        "verifier_error": v.error,
+        "verify_ms": round(sum(x.ms.get("quotes", 0) + x.ms.get("support", 0) for x in verdicts), 1),
+        "verifier_calls": len(verifier_calls),
+        "verifier_tokens": sum(x.input_tokens + x.output_tokens for x in verifier_calls),
+        "verifier_cost_usd": (None if any(x.cost_usd is None for x in verifier_calls)
+                              else sum(x.cost_usd for x in verifier_calls)),
+    }
+    total_s = time.perf_counter() - t0
+    timings = {"retrieve_ms": ms(retrieve_s), "ttft_ms": ms(first_s) if first_s is not None else None,
+               "total_ms": ms(total_s)}
+    llm = {**llm_totals(answers + verifier_calls), "model": answers[-1].model}
+    root.update(output={"answer": final, "document_ids": cited}, metadata={"timings": timings, "guardrails": record},
+                **({"level": "WARNING", "status_message": f"guardrails outcome: {outcome}"}
+                   if outcome != "passed" else {}))
+    yield ServerSentEvent(event="done", data={
+        "answer": final, "document_ids": cited, "evidence": evidence, "guardrails": record, "timings": timings,
+        "provider": PROVIDER, "llm": llm, "trace_url": trace_url})
 
 
 def llm_totals(results: list) -> dict:
@@ -356,7 +490,8 @@ def create_app(services: Services | None = None, limiter: RateLimiter | None = N
         svc = app.state.svc
         return {"default_pipeline": svc.default_pipeline, "commit": os.environ.get("GIT_COMMIT", "unknown"),
                 "answerer": gateway.resolve(ANSWERER), "provider": PROVIDER,
-                "pipelines": {"hybrid": svc.config, **({"agent": svc.agent_config} if svc.agent else {})}}
+                "pipelines": {"hybrid": svc.config, **({"guarded": svc.guarded_config} if svc.verify else {}),
+                              **({"agent": svc.agent_config} if svc.agent else {})}}
 
     def rate_limit(req: AskRequest, request: Request) -> None:
         """A dependency, so it runs before the response starts: the client gets a real HTTP 429, not a 200 stream
@@ -372,6 +507,8 @@ def create_app(services: Services | None = None, limiter: RateLimiter | None = N
         """Before the rate limit, so a request this server can't serve does not use up the allowance."""
         if req.pipeline == "agent" and app.state.svc.agent is None:
             raise HTTPException(status_code=400, detail="The agent pipeline is not enabled on this server.")
+        if req.pipeline == "guarded" and app.state.svc.verify is None:
+            raise HTTPException(status_code=400, detail="The guarded pipeline is not enabled on this server.")
 
     # FastAPI sends keep-alive comments while we wait; drive_in_thread keeps blocking work off the event loop.
     @app.post("/api/ask", response_class=EventSourceResponse)

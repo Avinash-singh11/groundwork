@@ -97,8 +97,13 @@ export function Workspace() {
           question,
           {
             onSources: (sources, retrieveMs) => update(id, (t) => ({ ...t, sources, retrieveMs, status: "answering" })),
-            onToken: (piece) => update(id, (t) => ({ ...t, text: t.text + piece })),
-            onDone: (done) => update(id, (t) => ({ ...t, done, status: "done" })),
+            onToken: (piece) => update(id, (t) => ({ ...t, text: t.text + piece, status: "answering" })),
+            onChecking: () => update(id, (t) => ({ ...t, status: "checking" })),
+            // R6: the answer failed the evidence check; clear it, the retry streams in its place.
+            onRetract: () =>
+              update(id, (t) => ({ ...t, text: "", status: "answering", retracted: (t.retracted ?? 0) + 1 })),
+            // R6: done.answer is the final text (failed sentences removed, or the refusal); other pipelines send none.
+            onDone: (done) => update(id, (t) => ({ ...t, done, text: done.answer ?? t.text, status: "done" })),
             onError: (message, traceUrl) => update(id, (t) => ({ ...t, status: "error", error: { message, traceUrl } })),
           },
           ctrl.signal,
@@ -121,7 +126,7 @@ export function Workspace() {
   const conv = convs.find((c) => c.id === activeConvId) ?? null;
   const focused = conv ? (conv.turns.find((t) => t.id === focusTurnId) ?? conv.turns.at(-1) ?? null) : null;
   const last = conv?.turns.at(-1) ?? null;
-  const busy = last?.status === "searching" || last?.status === "answering";
+  const busy = last?.status === "searching" || last?.status === "answering" || last?.status === "checking";
   const cited = useMemo(() => {
     if (!focused) return new Set<string>();
     const ids = new Set(focused.sources.map((s) => s.doc_id));

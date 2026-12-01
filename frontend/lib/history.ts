@@ -7,7 +7,7 @@ export const OLD_HISTORY_KEY = "groundwork.history.v1";
 export const MAX_CONVERSATIONS = 25;
 export const MAX_TURNS = 20; // per conversation; older questions drop off the top
 
-const running = (t: Turn) => t.status === "searching" || t.status === "answering";
+const running = (t: Turn) => t.status === "searching" || t.status === "answering" || t.status === "checking";
 
 /** Read saved history. Falls back to the v1 list (each old question becomes a one-question conversation). */
 export function loadHistory(v2: string | null, v1: string | null): Conversation[] {

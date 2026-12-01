@@ -45,10 +45,34 @@ export interface Done {
     stop_reason: string | null;
     notes: string[];
   };
+  /** Only from the R6 guarded pipeline: the final answer text (it can differ from the streamed text when failed
+   * sentences were removed), the verified quotes of the cited documents, and the guardrails record. */
+  answer?: string;
+  evidence?: { doc_id: string; quote: string }[];
+  guardrails?: Guardrails;
   trace_url: string | null;
 }
 
-export type TurnStatus = "searching" | "answering" | "done" | "error" | "stopped";
+/** R6: what the guardrails did with this answer (backend/groundwork/api/main.py guarded_answer_events). */
+export interface Guardrails {
+  outcome: "passed" | "pruned" | "refused" | "unverified";
+  attempts: number;
+  retried: boolean;
+  passed_first: boolean | null;
+  passed_final: boolean | null;
+  model_refused: boolean;
+  quotes: number;
+  quotes_found: number;
+  sentences: number;
+  sentences_supported: number;
+  sentences_failed: number;
+  sentences_removed: number;
+  verifier_error: string | null;
+  verify_ms: number;
+}
+
+// "checking" = R6: the answer text is complete and the evidence check is running.
+export type TurnStatus = "searching" | "answering" | "checking" | "done" | "error" | "stopped";
 
 /** One question and everything the stream sent back for it. */
 export interface Turn {
@@ -61,6 +85,7 @@ export interface Turn {
   text: string;
   done: Done | null;
   error: { message: string; traceUrl: string | null } | null;
+  retracted?: number; // R6: answers withdrawn after a failed evidence check (0 or 1)
 }
 
 /** A chat: questions asked one after another in the same thread, oldest first.

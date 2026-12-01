@@ -10,6 +10,9 @@ export interface AskHandlers {
   onSources: (documents: Source[], retrieveMs: number) => void;
   onToken: (text: string) => void;
   onDone: (done: Done) => void;
+  // R6 guarded pipeline only: the evidence check started; the streamed answer failed it and is withdrawn.
+  onChecking?: () => void;
+  onRetract?: () => void;
   onError: (message: string, traceUrl: string | null) => void;
 }
 
@@ -54,6 +57,8 @@ export async function ask(
       const data = JSON.parse(ev.data);
       if (ev.event === "sources") handlers.onSources(data.documents, data.retrieve_ms);
       else if (ev.event === "token") handlers.onToken(data.text);
+      else if (ev.event === "checking") handlers.onChecking?.();
+      else if (ev.event === "retract") handlers.onRetract?.();
       else if (ev.event === "done") {
         finished = true;
         handlers.onDone(data as Done);

@@ -5,6 +5,8 @@ models:
   answerer: gemini/gemini-3.5-flash-lite   # the Flash model with a visible free quota (~500 RPD) on our account
   planner: gemini/gemini-3.5-flash-lite    # R5 agent: follow-up rewrite + search planning; same model as the answerer
                                            # (one change per rung); R7 tries a smaller, faster model here
+  verifier: groq/openai/gpt-oss-120b      # R6 support judge: checks each answer sentence against its verified quotes;
+                                           # a different model from the answerer (no self-grading), off Gemini's quota
   judge: cerebras/gpt-oss-120b            # same gpt-oss-120b as the first plan; Cerebras free trial (1M tokens/day)
 
 # Client-side pacing: max requests per minute we send to a model, set just under the provider's limit,
@@ -12,3 +14,4 @@ models:
 rpm_limits:
   cerebras/gpt-oss-120b: 5        # Cerebras free trial limit for this model is 5 RPM
   gemini/gemini-3.5-flash-lite: 14  # AI Studio free tier shows ~15 RPM
+  groq/openai/gpt-oss-120b: 6     # Groq free tier: 30 RPM but 8K tokens/minute; a verifier call is ~1-2K tokens
