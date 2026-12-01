@@ -5,6 +5,27 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-12-02 - Day 8b (calendar Day 11): R5 run, diagnosis, R5b fixes + 20-question probe; agent not shipped
+
+- Done: R5 agent answer run on dev 100 via the API. Per-question diagnosis: RRF over the agent's searches pushed R3's
+  answer docs out (9 lost), the planner invented quoted company names (11 questions), judge noise. Built R5b (commit
+  f3992c4): anchor search (search_all on the question as asked = R3 search, before planning), anchored fusion (anchor
+  top 5 always kept, places 6-10 by RRF), query guard (unseen quoted names and OR/AND removed). 20-question probe failed
+  the gate, so tuning stopped. PIPELINE stays hybrid. Leaderboard regenerated with R5.
+- Files: backend/groundwork/agent/graph.py, backend/groundwork/api/main.py, backend/tests/test_agent.py,
+  results/R5-agent__20261201-150851/ (committed b8633c5), results/leaderboard.md.
+- Numbers: R5 overall 0.544 / correct 0.670 / complete 0.583, recall@10 0.637, p50/p95 11289/14235 ms, 2.66 LLM calls
+  (results/R5-agent__20261201-150851) vs R3 0.607 (results/R3-hybrid-fixed__20261201-105300). Probe only (data/probe,
+  first 20 dev = all basic): R3 0.829, R5 0.721, R5b 0.721, R5b p50 6.4 s. Estimate: best of R3/R5 per type = 0.639.
+  Tests: backend 46/46.
+- Problems: the agent's extra docs still displace R3's places 6-10. The probe was all `basic` (wrong slice choice). The
+  VM `git pull` was blocked by VM copies of committed run folders, and the first probe ran old code (deleted, rerun).
+  Smart App Control now blocks litellm's DLL in laptop tests (ran via a scratchpad stub runner).
+- Waiting on owner: commit the wrap files; repo public + About + pin; regenerate the DuckDNS token; retype the Vercel
+  env value.
+- Next step: Day 9 R6 guardrails: explain the design (quote check, support judge, refuse, conflicts, retry once), wait
+  for "go".
+
 ## 2026-12-01 - Day 8 (calendar Day 10): R5 agent + MCP tool server built and deployed; R3 answer baseline run
 
 - Done: LangGraph agent (Route -> Plan -> Retrieve -> Read -> Draft -> Verify pass-through) with budget 3 searches /

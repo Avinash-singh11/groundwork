@@ -28,3 +28,4 @@ Retrieval recall@10 scores the retriever alone. Latency is per question, where t
 | R4-rerank-ms-marco-MiniLM-L6-v2-c50-retrieval__20261129-143917 | dev | n/a | n/a | n/a | n/a | 0.657 | 5215.6 | 5762.0 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R4-rerank-ms-marco-MiniLM-L6-v2-int8-c30-retrieval__20261129-144826 | dev | n/a | n/a | n/a | n/a | 0.659 | 1700.7 | 1911.4 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R4-rerank-ms-marco-MiniLM-L6-v2-int8-c50-retrieval__20261129-143425 | dev | n/a | n/a | n/a | n/a | 0.648 | 2778.9 | 3130.1 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R5-agent__20261201-150851 | dev | 0.544 | 0.670 | 0.583 | 0.613 | n/a | 11289.2 | 14235.4 | Oracle VM A1.Flex 4 OCPU (ARM) |

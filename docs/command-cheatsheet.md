@@ -18,6 +18,8 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `git pull --rebase origin main` | Brings in new commits and replays yours on top | When a push is rejected, or on a second machine |
 | `git log --oneline` | Lists commits, one per line | To see history, and to check whether today's work is committed |
 | `git status -s -uall` | Short status (`M` modified, `??` untracked) and lists every file inside new folders (`-uall` = untracked all; plain status collapses a new folder to one line) | When a new folder's files do not show up |
+| `ping github.com` (Ctrl+C to stop) | Checks the laptop can reach GitHub | Push failed with `Could not resolve host: github.com` = offline/DNS; reconnect, then push again (commits are safe locally) |
+| `Your branch is ahead of 'origin/main' by N commits` (in `git status`) | N commits are saved locally but not uploaded | Run only `git push origin main`; never re-run `git commit` (it says "nothing to commit") |
 | `git --no-pager diff <file>` | Shows the diff straight in the terminal, without the `:` pager that needs `q` | When the diff output gets cut off |
 | `git diff --cached --name-only` | Lists only the names of files that are staged | Quick check that no `.env` or key is staged |
 | `git rm --cached <file>` | Stops tracking a file but keeps it on disk (then `.gitignore` keeps it out) | A file was committed by mistake and should stay local. History still contains it |
@@ -35,6 +37,9 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `git fetch origin; git reset --hard origin/main` | Downloads GitHub's history and makes the folder match it exactly (discards local changes to tracked files) | Other copies (laptop folder, VM) after a force-push; check `git status` is clean first |
 | `cd X; command` in PowerShell | If `cd` fails, the next command still runs in the CURRENT folder | Check the folder exists first (`Test-Path X`) before chaining risky commands |
 | `LF will be replaced by CRLF` warning | Git on Windows converts line endings on checkout; harmless | Ignore, or add a `.gitattributes` later |
+| `no changes added to commit` (after `git commit`) | Nothing was staged: `git commit` saves only what `git add` staged | Run `git add <files>` first; `git diff --staged --stat` must list them before you commit |
+| `git checkout -- <file>` | Older spelling of `git restore <file>`: throws away local edits to that one tracked file | VM: `results/leaderboard.md` blocks a pull |
+| `untracked working tree files would be overwritten by merge` (on `git pull`) | Files exist locally but untracked, and the pull brings the same paths from git | VM after a run folder was committed from the laptop: move the VM copy aside (`sudo mv <folder> ~/vm-backup/`), then pull |
 
 ## SSH and the Oracle VM (PowerShell on the laptop; the VM runs Ubuntu 24.04)
 | Command | What it does | When to use it |
@@ -57,6 +62,8 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `sudo rm -rf results/<run folder>` (VM) | Deletes a folder the container wrote as root | VM cleanup after the run is committed from the laptop |
 | `git -C ~/groundwork pull` (VM) | Brings the newest code to the VM (`-C` = run git in that folder) | After every push from the laptop. The VM never commits |
 | `git restore results/leaderboard.md` (VM) | Throws away the VM's local edit of a tracked file | Before `git pull` when pull says "local changes would be overwritten" |
+| `mkdir -p ~/vm-backup && sudo mv results/<run1> results/<run2> ~/vm-backup/` (VM, in ~/groundwork) | Moves VM copies of committed runs out of the repo instead of deleting them (`-p` = no error if it exists; `sudo`: root-owned) | Before `git pull` when pull says untracked files "would be overwritten by merge" |
+| `git log --oneline -1` (VM) | Shows the commit the VM is on | After every pull: if it is not the commit you pushed, the pull failed and a rebuild would use old code |
 | `until <check>; do sleep 30; done; <then>` (VM) | Repeats a check every 30 s, then runs the next command | Waiting for a long background job, e.g. grep the final log line |
 | `watch -n 60 'docker logs gw-r4b 2>&1 \| grep -E "rerank of\|questions\|saved\|recall@10=\|Traceback" \| tail -8'` (VM) | Re-runs the command every 60 s full screen (Ctrl+C to leave); `grep -E "a\|b"` keeps lines matching any word; `tail -8` keeps the newest lines on a short screen | Watching a long job without retyping. A short panel cuts lines off: `tail` fixes it |
 | Prompt check: `ubuntu@groundwork-vm:~$` = VM, `PS C:\...>` = laptop | scp run on the VM fails with `Identity file /home/ubuntu.sshoracle_groundwork not accessible` + `Permission denied (publickey)` | Before scp: run it on the machine that RECEIVES the files; `exit` first if on the VM |
@@ -209,6 +216,7 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `.\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0,'evals'); from pathlib import Path; import run_retrieval as r; r.write_leaderboard(Path('results'))"` | Rebuilds results/leaderboard.md from every run folder | After copying new run folders to the laptop |
 | `.\.venv\Scripts\python.exe -m pip install git-filter-repo==2.47.0` | Installs the history-rewrite tool into the venv | Once, before a history rewrite |
 | `.\.venv\Scripts\python.exe -I docs/images/make_chart.py` | Redraws the README results chart (light + dark SVG) from each run's metrics.json | After a new official run is added to the README |
+| `.\.venv\Scripts\python.exe -I -c "import sys,types; m=types.ModuleType('litellm.rust_bridge._native'); m.__getattr__=lambda n: type(n,(),{}); sys.modules[m.__name__]=m; import pytest; sys.exit(pytest.main(['backend/tests','-q']))"` | Runs the backend tests with litellm's blocked native DLL swapped for an empty stand-in module (tests use fake models, so it is never called) | Laptop tests since Smart App Control blocks `_native.pyd` (`DLL load failed ... Application Control policy`) |
 
 
 ## Day 8: R5 agent, MCP server, answer runs through the API (VM, inside ~/groundwork)
@@ -231,3 +239,7 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `sed -i '/^RATE_LIMIT_/d' infra/.env` then `docker compose up -d backend` (in infra/, with GIT_COMMIT) | Deletes the RATE_LIMIT_ lines (back to the defaults 10/IP/h, 300/day) and recreates the API with them | Right after every answer run through the API |
 | `exit` | Leaves the SSH session (prompt goes back to `PS C:\...>`) | Before scp to the laptop |
 | `ssh` drops with `client_loop: send disconnect: Connection reset` | Your connection died; containers on the VM keep running | Just ssh in again; the run is unaffected |
+| `docker rm -f <name>` | Stops and deletes a container in one step (`-f` = force, even if running) | A run started with the wrong code or settings |
+| `curl -s http://127.0.0.1:8000/api/config \| grep -o '"anchor[^,]*'` | Prints the agent's anchor setting from the live API (`grep -o` = only the matching part) | After a rebuild, to prove the new code runs. Empty output right after a restart can mean the API is still starting (`-s` hides "connection refused"): wait 10 s and retry |
+| `COPY backend/groundwork/ ...` line in the build log with `CACHED` | Docker reused the old layer = the code files did not change | After `git pull` + `--build`: CACHED here means the pull did not bring new code |
+| `docker run -d --name gw-<probe> ... evals/run_answers.py --run-id <id> --limit 20 --results-dir /app/data/probe ...` | A small test run saved under data/ (git-ignored), never in results/ | A cheap check before a full run. Note: the first 20 dev questions are all `basic`; a fair probe needs a mix of types |
