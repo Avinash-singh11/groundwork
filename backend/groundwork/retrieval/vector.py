@@ -21,6 +21,9 @@ from pgvector.psycopg import register_vector
 MODEL_REPO = "BAAI/bge-small-en-v1.5"
 # bge's recommended instruction for short retrieval queries. Passages (chunks) are embedded without it.
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+# Filtered (per-source) searches: most chunks the iterative HNSW scan may look at. pgvector's default is 20,000;
+# kept explicit so the trace and the docs say what the agent's tools used.
+MAX_SCAN_TUPLES = 20_000
 
 
 class Encoder:
@@ -61,7 +64,7 @@ def connect() -> psycopg.Connection:
 
 def search(conn: psycopg.Connection, enc: Encoder, question: str, k: int = 10, strategy: str = "fixed",
            chunks_per_doc: int = 5, exact: bool = False, ef_search: int = 0,
-           qvec: np.ndarray | None = None) -> list[dict]:
+           qvec: np.ndarray | None = None, sources: list[str] | None = None) -> list[dict]:
     """Top-k unique documents. Fetches k * chunks_per_doc nearest chunks (one doc often has several close
     chunks), then keeps each doc's best chunk. Distance = cosine distance (0 = same direction).
     exact=True turns the HNSW index off, so Postgres compares against every chunk: slow, but the true nearest
@@ -73,12 +76,29 @@ def search(conn: psycopg.Connection, enc: Encoder, question: str, k: int = 10, s
     # ef_search = how many candidates HNSW keeps while walking the graph. More = closer to exact search, but slower.
     # It also caps the rows returned, so it must be >= n. pgvector allows up to 1000. 0 = the smallest safe value.
     conn.execute(f"SET hnsw.ef_search = {min(1000, max(n, ef_search or 100))}")
-    rows = conn.execute(
-        f"SELECT d.doc_id, d.source_type, d.title, c.chunk_id, c.dist FROM ("
-        f"  SELECT doc_row, chunk_id, embedding <=> %s AS dist FROM chunks_{strategy}"
-        f"  ORDER BY embedding <=> %s LIMIT %s"
-        f") c JOIN docs d USING (doc_row) ORDER BY c.dist",
-        (vec, vec, n)).fetchall()
+    # sources (Day 8, the agent's MCP tools): a filtered search. A plain HNSW scan returns at most ef_search chunks
+    # and the filter runs after it, so a rare source (confluence = 1% of docs) could come back nearly empty.
+    # pgvector 0.8's iterative scan keeps walking the graph until LIMIT rows pass the filter (or max_scan_tuples
+    # chunks were looked at). relaxed_order = results may be slightly out of order, so we sort again outside.
+    # Set on every call: the API's pooled connections must not keep the setting for unfiltered searches.
+    conn.execute(f"SET hnsw.iterative_scan = {'relaxed_order' if sources else 'off'}")
+    if sources:
+        conn.execute(f"SET hnsw.max_scan_tuples = {MAX_SCAN_TUPLES}")
+        rows = conn.execute(
+            f"WITH c AS MATERIALIZED ("
+            f"  SELECT d.doc_id, d.source_type, d.title, c.chunk_id, c.embedding <=> %s AS dist"
+            f"  FROM chunks_{strategy} c JOIN docs d USING (doc_row)"
+            f"  WHERE d.source_type IN ({', '.join(['%s'] * len(sources))})"
+            f"  ORDER BY c.embedding <=> %s LIMIT %s"
+            f") SELECT * FROM c ORDER BY dist",
+            (vec, *sources, vec, n)).fetchall()
+    else:
+        rows = conn.execute(
+            f"SELECT d.doc_id, d.source_type, d.title, c.chunk_id, c.dist FROM ("
+            f"  SELECT doc_row, chunk_id, embedding <=> %s AS dist FROM chunks_{strategy}"
+            f"  ORDER BY embedding <=> %s LIMIT %s"
+            f") c JOIN docs d USING (doc_row) ORDER BY c.dist",
+            (vec, vec, n)).fetchall()
     hits, seen = [], set()
     for doc_id, src, title, chunk_id, dist in rows:
         if doc_id not in seen:

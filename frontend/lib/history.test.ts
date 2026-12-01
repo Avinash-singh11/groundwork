@@ -1,7 +1,7 @@
 // Run: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addTurn, loadHistory, MAX_TURNS, toSaved, updateTurn } from "./history.ts";
+import { addTurn, FOLLOW_UP_ANSWER_CHARS, followUpHistory, loadHistory, MAX_TURNS, toSaved, updateTurn } from "./history.ts";
 import type { Turn } from "./types.ts";
 
 const turn = (id: string, status: Turn["status"] = "done", askedAt = 1): Turn => ({
@@ -49,4 +49,14 @@ test("old one-question history (v1) is converted; corrupt history starts empty",
   assert.deepEqual(convs.map((c) => [c.turns.length, c.updatedAt]), [[1, 5], [1, 4]]);
   assert.deepEqual(loadHistory("{not json", null), []);
   assert.equal(loadHistory(JSON.stringify(convs), v1).length, 2); // v2 wins when present
+});
+
+test("follow-up history: last 3 finished answers only, answers cut to 2,000 characters", () => {
+  const t = (id: string, status: Turn["status"], text: string): Turn => ({ ...turn(id, status), text });
+  const turns = [t("a", "done", "A"), t("b", "done", "B"), t("c", "error", "half"), t("d", "done", ""),
+    t("e", "done", "E".repeat(5000)), t("f", "done", "F")];
+  const h = followUpHistory(turns);
+  assert.deepEqual(h.map((x) => x.question), ["q b", "q e", "q f"]);
+  assert.equal(h[1].answer.length, FOLLOW_UP_ANSWER_CHARS);
+  assert.deepEqual(followUpHistory([]), []);
 });

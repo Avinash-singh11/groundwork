@@ -10,14 +10,19 @@ Both searches run one after the other here; running them in parallel is an R7 (s
 Usage (on the VM):
   python -I backend/groundwork/retrieval/hybrid.py --strategy fixed "how do we roll back perf-canary?"
 """
+from __future__ import annotations
+
 import argparse
 import sys
 from pathlib import Path
-
-import psycopg
+from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # backend/, so `groundwork` imports under python -I
-from groundwork.retrieval import bm25_pg, vector
+
+if TYPE_CHECKING:  # the database modules load only when a search runs, so rrf() and fuse() import (and test)
+    import psycopg  # without the database driver; the R5 agent reuses rrf() to merge its searches
+
+    from groundwork.retrieval import vector
 
 RRF_K = 60
 DEPTH = 50  # candidates taken from each list before fusing
@@ -33,9 +38,14 @@ def rrf(ranked_lists: list[list[str]], rrf_k: int = RRF_K) -> list[tuple[str, fl
 
 
 def search(conn: psycopg.Connection, enc: vector.Encoder, question: str, k: int = 10, strategy: str = "fixed",
-           depth: int = DEPTH, rrf_k: int = RRF_K, ef_search: int = 0, qvec=None) -> list[dict]:
-    kw = bm25_pg.search(conn, question, k=depth)
-    vec = vector.search(conn, enc, question, k=depth, strategy=strategy, ef_search=ef_search, qvec=qvec)
+           depth: int = DEPTH, rrf_k: int = RRF_K, ef_search: int = 0, qvec=None,
+           sources: list[str] | None = None) -> list[dict]:
+    """sources = only these source types (the agent's per-source MCP tools); None = all, as in R3."""
+    from groundwork.retrieval import bm25_pg, vector
+
+    kw =bm25_pg.search(conn, question, k=depth, sources=sources)
+    vec = vector.search(conn, enc, question, k=depth, strategy=strategy, ef_search=ef_search, qvec=qvec,
+                        sources=sources)
     return fuse(kw, vec, k, rrf_k)
 
 
@@ -72,6 +82,8 @@ def main() -> None:
     ap.add_argument("--strategy", choices=["fixed", "source"], default="fixed")
     ap.add_argument("--k", type=int, default=10)
     args = ap.parse_args()
+    from groundwork.retrieval import vector
+
     enc, conn = vector.Encoder(), vector.connect()
     for h in search(conn, enc, args.question, args.k, args.strategy):
         print(f"{h['score']:.4f}  bm25#{h['bm25_rank'] or '-'}  vec#{h['vector_rank'] or '-'}  "

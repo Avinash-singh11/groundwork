@@ -16,3 +16,6 @@ litellm==1.110.2
 PyYAML==6.0.3
 python-dotenv==1.2.4
 langfuse==5.2.0
+# Day 8 (R5): the LangGraph agent and the MCP tool server/client (MCP SDK 2.x: MCPServer, snake_case fields)
+langgraph==1.2.24
+mcp==2.3.0

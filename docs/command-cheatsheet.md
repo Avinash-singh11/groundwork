@@ -25,6 +25,16 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `git diff --staged --stat` | Lists the staged files with line counts (`--stat` = summary, not every line) | Quick check that exactly the intended files are staged |
 | `git restore results/` | Brings back every tracked file under `results/` that was deleted or edited (untracked files are not touched) | A cleanup line pasted twice deleted committed run folders on the VM |
 | `cd ~/groundwork && sudo rm -rf results/<run folders> && git restore results/leaderboard.md && git pull` (VM) | Deletes VM copies of runs already committed from the laptop (`sudo`: the container wrote them as root), then pulls | After committing VM results on the laptop |
+| `git clone --mirror "<repo folder>" "<backup>.git"` | Copies every commit and branch (no working files) into a backup | Before anything that rewrites history; keep it about a week |
+| `git clone --no-local "<repo folder>" "<new folder>"` | Makes a real, independent copy (`--no-local` = copy objects, do not link them) | A fresh clone for git filter-repo, which refuses to run anywhere else |
+| `& <venv python> -I <venv>\Lib\site-packages\git_filter_repo.py --invert-paths --path <file> --replace-text <rules.txt>` (inside the fresh clone) | Rewrites every commit: `--path X --invert-paths` keeps everything except X; `--replace-text` swaps each `old==>new` line in every version of every file; empty commits vanish | Removing private files or lines from all history. "Refusing to destructively overwrite" = not a fresh clone: never add `--force`, use the clone |
+| `git log --all --oneline -- <file>` | Lists every commit that ever touched that file | Checking a file is really gone from history (expect nothing) |
+| `git log --all -p \| Select-String "word1\|word2"` | Searches every line of every version for those words (PowerShell; regex, case-insensitive) | Final check before a repo goes public |
+| `git remote add origin <url>` | Adds the GitHub address back (filter-repo removes it on purpose) | After a rewrite, before pushing |
+| `git push --force origin main` | Replaces GitHub's history with yours (`+ old...new (forced update)`) | Only after a deliberate history rewrite, on a private, unshared repo |
+| `git fetch origin; git reset --hard origin/main` | Downloads GitHub's history and makes the folder match it exactly (discards local changes to tracked files) | Other copies (laptop folder, VM) after a force-push; check `git status` is clean first |
+| `cd X; command` in PowerShell | If `cd` fails, the next command still runs in the CURRENT folder | Check the folder exists first (`Test-Path X`) before chaining risky commands |
+| `LF will be replaced by CRLF` warning | Git on Windows converts line endings on checkout; harmless | Ignore, or add a `.gitattributes` later |
 
 ## SSH and the Oracle VM (PowerShell on the laptop; the VM runs Ubuntu 24.04)
 | Command | What it does | When to use it |
@@ -53,7 +63,14 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `ssh -i $HOME\.ssh\oracle_groundwork -N -o ServerAliveInterval=30 -L 8010:127.0.0.1:8000 ubuntu@<ip>` | SSH tunnel: laptop port 8010 -> the VM's 127.0.0.1:8000 (the API) through the encrypted link. `-N` = no remote shell, `-L local:host:remote` = forward a port, `ServerAliveInterval=30` = a keep-alive every 30 s so an idle tunnel is not dropped | Every frontend dev session. Silent window = working; leave it open. `bind ... Address already in use` = port taken (use 8011 + `BACKEND_URL` in frontend/.env.local) |
 | Deploy from a VM shell: run only the part inside the quotes (`cd ~/groundwork && git pull && ...`); on the VM write `$(...)`, not `\$(...)` | The quoted `ssh ... "cmd"` form is for the laptop; run on the VM it SSHes into itself with a key that only exists on the laptop (`Identity file ... not accessible`, `Permission denied (publickey)`) | Check the prompt first |
 | Code must be pushed before the VM pulls | `git pull` on the VM only gets what is on GitHub | Order: laptop commit + push, then VM pull + rebuild |
-
+| Oracle console: Instance -> Networking -> Subnet -> Security list -> Add Ingress Rules (Source CIDR `0.0.0.0/0`, TCP, Destination Port `80`, then `443`, Stateless unchecked) | Opens the cloud firewall for web traffic | Once, before HTTPS. Common mistake: port in Source Port Range, or an Egress rule |
+| `sudo iptables -L INPUT -n --line-numbers` (VM) | Lists the VM's own firewall rules in order (`-n` numbers only); the last one is REJECT | Before adding a rule, to find the REJECT line number N |
+| `sudo iptables -I INPUT N -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -j ACCEPT` (VM) | Inserts an allow rule at position N, above REJECT (first match wins) | Opening 80/443 now (lost on reboot). `-A` would append below REJECT and never match |
+| `sudo sed -i '/--dport 22 -j ACCEPT/a <rule>' /etc/iptables/rules.v4` (VM) | Adds the same rule to the saved file, right after the SSH rule, so it survives reboots | Persisting the rule (not `netfilter-persistent save`, which would also save Docker's rules) |
+| `sudo grep -n "dports 80,443\|dport 22 -j" /etc/iptables/rules.v4` (VM) | Shows the saved SSH rule and the new web rule with line numbers | Checking the sed worked (expect two consecutive lines) |
+| `mkdir -p ~/porttest && cd ~/porttest && sudo python3 -m http.server 80` (VM) | Throwaway web server on port 80 from an empty folder | Proving a port is reachable before Caddy (Ctrl+C to stop) |
+| `nslookup <name>` (laptop) | Asks DNS which IP a name points to | After creating the DuckDNS record |
+| `do-release-upgrade` banner on login | Offer to move to the next Ubuntu LTS | Ignore on this VM: a major upgrade can break Docker and the database |
 
 ## Docker and Docker Compose (on the VM)
 | Command | What it does | When to use it |
@@ -84,6 +101,15 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `docker compose logs -f backend` / `docker compose logs --tail 30 backend` | Live API logs (Ctrl+C stops watching) / the last 30 lines | Startup check (`Application startup complete`), or when a request fails |
 | `docker compose ps` | Lists this compose file's services, their state and health | Is the API up? |
 | `docker compose restart backend` | Restarts the API container without rebuilding | After changing ../.env (keys) |
+| `docker compose ps` | Status of each service; `(health: starting)` / `(healthy)` / `(unhealthy)` come from the healthcheck | After every deploy (healthy about 60-90 s after start) |
+| `docker inspect --format '{{json .State.Health.Log}}' groundwork-backend` | The last healthcheck results with exit codes and errors | When a container shows `(unhealthy)` |
+| `docker exec groundwork-backend printenv CORS_ORIGINS` | Prints one environment variable as the RUNNING container sees it | Checking a setting really reached the container |
+| `echo 'NAME=value' >> ~/groundwork/infra/.env` | Appends a setting (`>>` appends; a single `>` would erase the file and its password) | Adding API_DOMAIN, CORS_ORIGINS |
+| `docker compose up -d backend` | Recreates the container when its settings changed (`Recreated`) | After editing infra/.env |
+| `docker run --rm -e API_DOMAIN=test.example -v ~/groundwork/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2.11-alpine sh -c "caddy version && caddy validate --config /etc/caddy/Caddyfile"` | One-off container: prints the Caddy version and checks the config without starting a server | Before starting Caddy, or after editing the Caddyfile |
+| `docker compose up -d caddy && docker compose logs -f caddy` | Starts Caddy and follows its log; wait for `certificate obtained successfully`, then Ctrl+C | First HTTPS start |
+| `docker compose stop caddy` | Stops Caddy | When the certificate check fails: fix the firewall first (Let's Encrypt allows only a few failures per hour) |
+| `docker compose logs caddy --tail 3` | Last access-log lines: client IP, path, status | Seeing your own request arrive through HTTPS |
 
 ## The API (Day 5; on the VM unless marked)
 | Command | What it does | When to use it |
@@ -100,6 +126,10 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `curl -s -o /dev/null -w '%{http_code}
 ' -X POST localhost:8000/api/ask -H 'Content-Type: application/json' -d '{"question": ""}'` | `-o /dev/null` hides the body, `-w` prints only the HTTP status | Checking validation: an empty question must give 422 |
 | `.\.venv\Scripts\python.exe -I -m pytest backend/tests -q` (laptop: blocked since 2026-11-29, Smart App Control stops litellm's native DLL) or the same `python -I -m pytest backend/tests -q` in a container with requirements-dev.txt | Runs the API tests (fake search + fake model: no database, no quota) | After changing API code |
+| `curl -s -i -X OPTIONS http://127.0.0.1:8000/api/ask -H "Origin: <site>" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type"` | Sends the browser's CORS preflight by hand | Allowed origin: `200` + `access-control-allow-origin`; others: `400 Disallowed CORS origin` |
+| `curl -s https://groundwork-rag.duckdns.org/api/health` (VM) / `curl.exe -s ...` (laptop PowerShell) | Health over public HTTPS | After any deploy. `curl.exe: command not found` = you are on the VM: use `curl` |
+| `curl.exe -s -m 10 -o NUL -w "%{http_code}\n" http://<ip-or-name>/` (laptop) | Prints only the HTTP status, gives up after 10 s (`000` = no connection) | Testing whether a port is reachable from outside |
+| HTTP 429 + `Retry-After` from /api/ask | Rate limit hit: 10 per IP per hour or 300 per day (RATE_LIMIT_PER_IP_HOUR / RATE_LIMIT_PER_DAY in infra/.env, 0 = off) | Expected under load; set 0 for eval runs that call the API |
 
 ## Postgres + pgvector (psql inside the db container)
 | Command | What it does | When to use it |
@@ -157,6 +187,10 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | Badge "API offline" / log `ECONNREFUSED 127.0.0.1:8010` | The SSH tunnel is not running (closed or dropped) | Restart the tunnel command; keep its window open |
 | F12 -> Network -> `ask` -> EventStream | Shows each SSE event (sources, token..., done) as it arrives | Debugging the stream |
 | `ERR_CONNECTION_REFUSED` on localhost:3000 | Nothing is listening yet: the dev server is still starting or has stopped | Wait for `Ready`, or start `npm run dev` |
+| Vercel: Add New -> Project -> import repo (Only select repositories) -> Root Directory `frontend` -> env `NEXT_PUBLIC_API_URL` -> Deploy | Builds and hosts the UI; every push to main redeploys | Once; check the value has no trailing space (eye icon) |
+| `NEXT_PUBLIC_*` variables | Baked into the browser code at BUILD time | A changed value needs a redeploy; a stray space breaks every call |
+| `Ctrl+Shift+R` | Hard reload: skips the browser's cached copy of the page code | After a new deploy when the page still behaves like the old one |
+| Right-click "View trace" -> Open in InPrivate window | Opens the trace as a logged-out visitor | Checking what recruiters see |
 
 ## Project scripts (PowerShell on the laptop, from the repo folder)
 | Command | What it does | When to use it |
@@ -173,3 +207,21 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `python -I backend/groundwork/retrieval/quantize_reranker.py --model ms-marco-MiniLM-L6-v2` (VM container, needs onnx==1.23.2) | Writes the int8 copy to data/models/<name>-int8/ and prints matmul counts, size and fp32 vs int8 scores | Before using a `<name>-int8` reranker |
 | `python -I evals/run_retrieval.py --run-id R4-rerank-<model>-c<N>-retrieval --retriever hybrid-fixed-rerank --rerank-model <model> --candidates <N> --hardware 'Oracle VM A1.Flex 4 OCPU (ARM)'` (VM container) | Dev-100 reranker eval: recall@k, and p50/p95 for each stage (retrieve, passages, rerank) | Each reranker setting |
 | `.\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0,'evals'); from pathlib import Path; import run_retrieval as r; r.write_leaderboard(Path('results'))"` | Rebuilds results/leaderboard.md from every run folder | After copying new run folders to the laptop |
+| `.\.venv\Scripts\python.exe -m pip install git-filter-repo==2.47.0` | Installs the history-rewrite tool into the venv | Once, before a history rewrite |
+| `.\.venv\Scripts\python.exe -I docs/images/make_chart.py` | Redraws the README results chart (light + dark SVG) from each run's metrics.json | After a new official run is added to the README |
+
+
+## Day 8: R5 agent, MCP server, answer runs through the API (VM, inside ~/groundwork)
+
+| Command | What it does | When to use it |
+|---|---|---|
+| `docker run --rm --network host --env-file infra/.env -v ~/groundwork:/app -w /app groundwork-backend python -I backend/groundwork/retrieval/bm25_pg.py "how do we roll back perf-canary?"` | Prints the BM25 top 10 for one question, using the backend image (has every library) and the repo folder | Before and after a BM25 index rebuild, to check scores did not change |
+| `docker run --rm --network host --env-file infra/.env -v ~/groundwork:/app -w /app groundwork-backend python -I backend/groundwork/ingest/load_pg.py bm25 --rebuild` | Drops and rebuilds the BM25 index, now with source_type as a literal field (~77 s; keyword search is down meanwhile) | Once, before the agent's per-source tools are used |
+| `docker exec groundwork-db psql -U groundwork -d groundwork -c "EXPLAIN SELECT doc_id FROM docs WHERE (title \|\|\| 'rollback canary' OR content \|\|\| 'rollback canary') AND source_type IN ('confluence') ORDER BY pdb.score(doc_row) DESC LIMIT 100"` | Shows the query plan without running it: `TopKScanExecState` + a source_type term inside the index query = the filter is pushed down | After the rebuild, to prove filtered BM25 stays fast |
+| `GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build mcp backend` (in infra/) | Rebuilds the image and (re)starts the MCP tool server and the API | After pulling agent or tool changes |
+| `docker compose logs --tail 30 mcp` (in infra/) | Last 30 log lines of the MCP server | When agent searches fail or the mcp container restarts |
+| `curl -sN -X POST http://127.0.0.1:8000/api/ask -H 'Content-Type: application/json' -d '{"question":"<question>","pipeline":"agent"}'` | Asks the agent directly; `-N` prints the stream as it arrives; the `done` event lists its searches and stop reason | Smoke test of the agent before a run |
+| `docker network ls` | Lists Docker networks; compose made `infra_default` for the services in infra/ | To find the network an eval container must join to reach `backend` |
+| `docker run -d --name gw-<run> --network infra_default -v ~/groundwork:/app -w /app groundwork-backend python -I evals/run_answers.py --run-id <run id> --api http://backend:8000 --pipeline hybrid\|agent --hardware 'Oracle VM A1.Flex 4 OCPU (ARM)'` | Dev-100 answer run through the live API (R3 = hybrid, R5 = agent), in the background; keys come from the mounted .env | Each answer run from R3 on (rate limits must be 0 in infra/.env meanwhile) |
+| `docker logs -f gw-<run>` | Follows a background run's output (Ctrl+C stops watching, not the run) | Checking progress |
+| `docker run --rm --network infra_default -v ~/groundwork:/app -w /app groundwork-backend python -I evals/run_answers.py --resume results/<run folder>` | Continues an answer run that stopped (rate limit or API error) | The day after a run stops |

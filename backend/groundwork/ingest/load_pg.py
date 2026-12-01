@@ -142,7 +142,10 @@ def build_bm25(rebuild: bool) -> None:
     """BM25 full-text index on docs (title + content), the keyword half of hybrid search (R3).
     Mirrors the R0 SQLite index: same two fields, words lowercased and English-stemmed, no stopwords removed
     in the index (the query side drops them, as R0 does). pnorms=true stores per-document lengths in a form
-    that makes "top k by BM25 score" queries faster (ParadeDB docs, 0.26+)."""
+    that makes "top k by BM25 score" queries faster (ParadeDB docs, 0.26+).
+    Day 8: source_type is in the index too, as a literal (exact-match, not tokenized) field, so the agent's
+    per-source tools can filter inside the index (`source_type IN (...)` is pushed down). BM25 statistics are kept
+    per field, so title/content scores stay as before (check: an R3 query gives the same top 10 after the rebuild)."""
     with connect() as conn:
         conn.autocommit = True
         conn.execute("CREATE EXTENSION IF NOT EXISTS pg_search")
@@ -153,7 +156,8 @@ def build_bm25(rebuild: bool) -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS docs_bm25 ON docs USING bm25 (doc_row, "
             "(title::pdb.simple('stemmer=english')), "
-            "(content::pdb.simple('stemmer=english', 'pnorms=true')))")
+            "(content::pdb.simple('stemmer=english', 'pnorms=true')), "
+            "(source_type::pdb.literal))")
         secs = time.perf_counter() - t0
         size = conn.execute("SELECT pg_size_pretty(pg_relation_size('docs_bm25'))").fetchone()[0]
         print(f"docs: BM25 index in {secs:.0f}s, size {size}")

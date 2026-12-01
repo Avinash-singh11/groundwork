@@ -4,10 +4,11 @@ One place for: which real model a role maps to (configs/models.yaml), retries on
 rate limits and transient errors, and measuring each call (latency, tokens, list-price cost).
 LiteLLM turns every provider (Gemini, Groq, OpenRouter, OpenAI) into one OpenAI-style call.
 """
+import json
 import threading
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -62,6 +63,27 @@ class LLMResult:
     # Part of input_tokens the provider read from its own prompt cache (billed cheaper; Gemini does this by itself
     # when a prompt starts the same as a recent one). Not our semantic cache (R7).
     cached_input_tokens: int = 0
+    # Day 8 (R5): tools the model asked to call, when the request offered tools (the agent's planner):
+    # [{"id": ..., "name": ..., "arguments": {...}}]. Empty for a plain text answer.
+    tool_calls: list[dict] = field(default_factory=list)
+    # The model's reply exactly as LiteLLM returned it, set when it asked for tools. A second planning round sends it
+    # back unchanged: Gemini 3 attaches "thought signatures" to tool calls and rejects a conversation without them,
+    # so a message rebuilt from name + arguments alone would fail.
+    assistant_message: dict | None = None
+
+
+def parse_tool_calls(message) -> list[dict]:
+    """The OpenAI-style tool calls LiteLLM returns, as plain dicts. Arguments arrive as a JSON string; a call whose
+    arguments are not valid JSON is dropped (the agent then simply makes one search fewer)."""
+    calls = []
+    for c in getattr(message, "tool_calls", None) or []:
+        try:
+            args = json.loads(c.function.arguments or "{}")
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if isinstance(args, dict):
+            calls.append({"id": c.id, "name": c.function.name, "arguments": args})
+    return calls
 
 
 def cached_tokens(usage) -> int:
@@ -92,6 +114,7 @@ def complete(model: str, messages: list[dict], *, max_retries: int = 6, **kwargs
             cost = litellm.completion_cost(resp)
         except Exception:  # model missing from LiteLLM's price table
             cost = None
+        calls = parse_tool_calls(resp.choices[0].message)
         return LLMResult(
             text=(resp.choices[0].message.content or "").strip(),
             model=model_id,
@@ -101,6 +124,8 @@ def complete(model: str, messages: list[dict], *, max_retries: int = 6, **kwargs
             cost_usd=cost,
             retries=attempt,
             cached_input_tokens=cached_tokens(resp.usage),
+            tool_calls=calls,
+            assistant_message=resp.choices[0].message.model_dump(exclude_none=True) if calls else None,
         )
     raise RuntimeError("unreachable")
 

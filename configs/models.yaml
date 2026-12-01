@@ -3,7 +3,9 @@
 # Switching provider = changing one line here. Format: <litellm provider>/<model id>.
 models:
   answerer: gemini/gemini-3.5-flash-lite   # the Flash model with a visible free quota (~500 RPD) on our account
-  judge: cerebras/gpt-oss-120b             # same gpt-oss-120b as the first plan; Cerebras free trial (1M tokens/day)
+  planner: gemini/gemini-3.5-flash-lite    # R5 agent: follow-up rewrite + search planning; same model as the answerer
+                                           # (one change per rung); R7 tries a smaller, faster model here
+  judge: cerebras/gpt-oss-120b            # same gpt-oss-120b as the first plan; Cerebras free trial (1M tokens/day)
 
 # Client-side pacing: max requests per minute we send to a model, set just under the provider's limit,
 # so a long eval run never hits 429 errors. Real model ids, not roles.

@@ -54,6 +54,10 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       RATE_LIMIT_PER_IP_HOUR: ${RATE_LIMIT_PER_IP_HOUR:-10}
       RATE_LIMIT_PER_DAY: ${RATE_LIMIT_PER_DAY:-300}
+      # Day 8 (R5): the agent's MCP tool server, and which pipeline answers when a request doesn't say
+      # (hybrid = R3, the measured live configuration; agent = R5, only after its run is measured).
+      MCP_URL: http://mcp:8001/mcp
+      PIPELINE: ${PIPELINE:-hybrid}
     volumes:
       - ${HOME}/hf-cache:/root/.cache/huggingface   # bge query encoder, already downloaded on Day 4
     ports:
@@ -67,6 +71,36 @@ services:
       timeout: 10s
       retries: 3
       start_period: 90s
+
+  # Day 8 (R5): the MCP tool server (search_all/chat/email/tickets/docs/crm/meetings, get_document). Same image as
+  # the backend, another command. No `ports:` = reachable only from other services on the compose network
+  # (the backend calls http://mcp:8001/mcp), never from the VM's network or the internet.
+  # Start (inside infra/): GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build mcp backend
+  mcp:
+    build:                                 # same build as backend (cached), so --build updates both containers
+      context: ..
+      dockerfile: backend/Dockerfile
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    image: groundwork-backend
+    container_name: groundwork-mcp
+    restart: unless-stopped
+    command: ["python", "-I", "backend/groundwork/tools/server.py"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}
+    volumes:
+      - ${HOME}/hf-cache:/root/.cache/huggingface   # the bge query encoder (each search embeds its own query)
+    # Python, because the slim image has no curl: an MCP "initialize" needs a session, so this only checks the port.
+    healthcheck:
+      test: ["CMD", "python", "-I", "-c", "import socket; socket.create_connection(('127.0.0.1', 8001), timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 
   # Day 7: the only service the internet can reach. HTTPS on 443 (certificate from Let's Encrypt, automatic),
   # port 80 for the certificate check and the redirect to https. Start (inside infra/): docker compose up -d caddy

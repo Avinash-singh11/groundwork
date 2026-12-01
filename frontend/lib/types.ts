@@ -34,6 +34,16 @@ export interface Done {
     output_tokens: number;
     cost_usd: number | null; // list price
     retries: number;
+    calls?: number; // model calls behind this answer (agent: rewrite + planning + answer; totals above cover all)
+  };
+  /** Only from the R5 agent pipeline: what it searched and why it stopped. */
+  agent?: {
+    standalone_question: string | null;
+    searches: { tool: string; arguments: Record<string, unknown>; documents: number; error: string | null }[];
+    planning_rounds: number;
+    llm_calls: number;
+    stop_reason: string | null;
+    notes: string[];
   };
   trace_url: string | null;
 }
@@ -54,7 +64,8 @@ export interface Turn {
 }
 
 /** A chat: questions asked one after another in the same thread, oldest first.
- * Each question is still searched on its own; follow-up memory comes with the R5 agent (decision 2026-11-30). */
+ * Each new question carries the thread's last answered turns (followUpHistory); the R5 agent uses them to rewrite a
+ * follow-up into a standalone question, the R3 pipeline ignores them (decision 2026-11-30). */
 export interface Conversation {
   id: string;
   turns: Turn[];

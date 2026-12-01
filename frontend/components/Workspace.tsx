@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask, AskError, checkHealth } from "@/lib/ask";
-import { addTurn, HISTORY_KEY, loadHistory, OLD_HISTORY_KEY, toSaved, updateTurn } from "@/lib/history";
+import { addTurn, followUpHistory, HISTORY_KEY, loadHistory, OLD_HISTORY_KEY, toSaved, updateTurn } from "@/lib/history";
 import { citedIds } from "@/lib/markdown";
 import type { Conversation, Turn } from "@/lib/types";
 import { Composer, type ComposerHandle } from "./Composer";
@@ -85,6 +85,8 @@ export function Workspace() {
         error: null,
       };
       // A question asked inside an open conversation joins it; from the start page it opens a new one.
+      // Its earlier answered turns go along, so the R5 agent can resolve a follow-up ("and who owns it?").
+      const history = followUpHistory(convs.find((c) => c.id === activeConvId)?.turns ?? []);
       const convId = activeConvId ?? crypto.randomUUID();
       setConvs((cs) => addTurn(cs, convId, turn, () => convId).convs);
       setActiveConvId(convId);
@@ -100,6 +102,7 @@ export function Workspace() {
             onError: (message, traceUrl) => update(id, (t) => ({ ...t, status: "error", error: { message, traceUrl } })),
           },
           ctrl.signal,
+          history,
         );
       } catch (e) {
         if (ctrl.signal.aborted) update(id, (t) => ({ ...t, status: "stopped" }));
@@ -111,7 +114,7 @@ export function Workspace() {
         if (abortRef.current === ctrl) abortRef.current = null;
       }
     },
-    [activeConvId, update],
+    [activeConvId, convs, update],
   );
 
   const stop = () => abortRef.current?.abort();

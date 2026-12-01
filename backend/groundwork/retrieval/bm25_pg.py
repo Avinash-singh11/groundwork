@@ -28,17 +28,23 @@ def build_query(text: str) -> str:
     return " ".join(tokens)
 
 
-def search(conn: psycopg.Connection, question: str, k: int = 10) -> list[dict]:
+def search(conn: psycopg.Connection, question: str, k: int = 10, sources: list[str] | None = None) -> list[dict]:
     """Top-k unique documents by BM25 score (title and content both count, as in R0).
-    Fetches 2k rows because 4 doc_ids are reused by 2 docs each; keeps each id's best row."""
+    Fetches 2k rows because 4 doc_ids are reused by 2 docs each; keeps each id's best row.
+    sources (Day 8, the agent's MCP tools): only these source types. `source_type IN (...)` is pushed down into the
+    BM25 index scan because the index holds source_type as a literal field (load_pg.py bm25 --rebuild); ParadeDB
+    documents IN, not = ANY, as the pushdown form for text. Without that field the filter would run row by row."""
     q = build_query(question)
     if not q:
         return []
+    where, params = "(title ||| %s::text OR content ||| %s::text)", [q, q]
+    if sources:
+        where += f" AND source_type IN ({', '.join(['%s'] * len(sources))})"
+        params += list(sources)
     rows = conn.execute(
-        "SELECT doc_id, source_type, title, pdb.score(doc_row) AS score FROM docs "
-        "WHERE title ||| %s::text OR content ||| %s::text "
+        f"SELECT doc_id, source_type, title, pdb.score(doc_row) AS score FROM docs WHERE {where} "
         "ORDER BY pdb.score(doc_row) DESC LIMIT %s",
-        (q, q, 2 * k)).fetchall()
+        (*params, 2 * k)).fetchall()
     hits, seen = [], set()
     for doc_id, src, title, score in rows:
         if doc_id not in seen:

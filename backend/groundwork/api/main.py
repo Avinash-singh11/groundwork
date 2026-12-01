@@ -7,29 +7,36 @@
       done     cited doc ids, timings (retrieve, TTFT, total), tokens, list-price cost, Langfuse trace link
       error    a short message; the stream then ends
   GET  /api/health   database reachable -> {"status": "ok"}
+  GET  /api/config   the pipelines this server runs and their settings (saved by the eval harness with each run)
 
 Public-link protection (Day 7): /api/ask answers HTTP 429 + Retry-After past RATE_LIMIT_PER_IP_HOUR (default 10) or
 RATE_LIMIT_PER_DAY (default 300; 0 turns a limit off), see ratelimit.py. CORS allows only the origins in
 CORS_ORIGINS (comma-separated; default http://localhost:3000), so other websites can't call the API from a browser.
 
 Live configuration (decision 2026-11-29): R3 hybrid-fixed retrieval with no reranker, plus the R0 answer prompt.
-Guardrails (R6), the semantic cache (R7) and the agent (R5) are later rungs and are not here yet.
+Day 8 (R5): a second pipeline, the LangGraph agent (groundwork/agent/graph.py) searching through the MCP server
+(groundwork/tools/server.py). Request body {"question", "history": [{"question", "answer"}...], "pipeline"}:
+pipeline "hybrid" (R3) or "agent" (R5); omitted = the PIPELINE env value (default "hybrid"), so the live link serves
+only a measured configuration. history = earlier turns of the thread; only the agent uses it (follow-up rewrite).
+For the agent, `done.llm` totals every model call of the question and `done.agent` lists its searches.
+Guardrails (R6) and the semantic cache (R7) are later rungs and are not here yet.
 
 Run on the VM (inside infra/): docker compose up -d --build backend
 Tests on the laptop (fake search and model, no database): python -I -m pytest backend/tests
 """
 import os
+import threading
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
-from typing import Annotated, Any
+from dataclasses import dataclass, field
+from typing import Annotated, Any, Literal
 
 import anyio
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from groundwork.llm import gateway
 from groundwork.api.ratelimit import RateLimiter
@@ -40,12 +47,23 @@ K = 10  # documents given to the answer model (same as the R0 answer run)
 STRATEGY = "fixed"  # decision 2026-11-28: fixed chunks for all later rungs
 ANSWERER = "answerer"  # role in configs/models.yaml
 PROVIDER = "Google AI Studio, free tier"  # written next to every latency number
+PIPELINES = ("hybrid", "agent")
+
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class Turn(BaseModel):
+    """One earlier question and its answer, from the same conversation thread (the UI keeps them)."""
+    question: Question
+    answer: Annotated[str, StringConstraints(max_length=20_000)]
 
 
 class AskRequest(BaseModel):
     # Checked before streaming starts, so a bad request gets HTTP 422 instead of a broken stream.
     # Whitespace is stripped first, so "   " counts as empty.
-    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    question: Question
+    history: Annotated[list[Turn], Field(max_length=10)] = []  # oldest first; the agent reads the last 3
+    pipeline: Literal["hybrid", "agent"] | None = None  # None = the server's PIPELINE setting
 
 
 @dataclass
@@ -58,6 +76,11 @@ class Services:
     health: Callable[[], None]  # raises if the database is unreachable
     config: dict  # retrieval settings, recorded on every trace
     close: Callable[[], None] = lambda: None
+    # Day 8: the R5 agent. (question, history, parent observation, cancel event) -> ("sources" | "token" | "final",
+    # value) items; None = the agent is not available on this server (no MCP_URL).
+    agent: Callable[[str, list[dict], Any, threading.Event], Iterator[tuple[str, Any]]] | None = None
+    agent_config: dict = field(default_factory=dict)
+    default_pipeline: str = "hybrid"
 
 
 def build_services() -> Services:
@@ -122,20 +145,46 @@ def build_services() -> Services:
         pool.close()
         lf.shutdown()  # sends any traces still in the buffer
 
+    agent, agent_config = None, {}
+    mcp_url = os.environ.get("MCP_URL", "").strip()  # compose: http://mcp:8001/mcp
+    if mcp_url:
+        from dataclasses import asdict
+
+        from groundwork.agent import graph
+        from groundwork.agent.toolclient import ToolClient
+
+        agent_config = {"pipeline": "agent", "retriever": "hybrid-fixed via MCP tools (no reranker)", "k": graph.K,
+                        "fusion": f"RRF k{graph.RRF_K} over the agent's searches", "budget": asdict(graph.Budget()),
+                        "planner": gateway.resolve(graph.PLANNER), "mcp_url": mcp_url}
+
+        def agent(question: str, history: list[dict], parent: Any, cancel: threading.Event):
+            with ToolClient(mcp_url) as tools:  # one MCP session per question
+                yield from graph.run(graph.AgentContext(tools=tools, parent=parent, cancel=cancel), question, history)
+
+    default = os.environ.get("PIPELINE", "hybrid").strip() or "hybrid"
+    if default not in PIPELINES or (default == "agent" and agent is None):
+        raise SystemExit(f"PIPELINE={default!r} is not usable (choose hybrid or agent; agent needs MCP_URL)")
     return Services(langfuse=lf, retrieve=retrieve, stream=lambda msgs: gateway.Stream(ANSWERER, msgs),
-                    trace_url=lambda tid: lf.get_trace_url(trace_id=tid), health=health, config=config, close=close)
+                    trace_url=lambda tid: lf.get_trace_url(trace_id=tid), health=health, config=config, close=close,
+                    agent=agent, agent_config=agent_config, default_pipeline=default)
 
 
 def ms(seconds: float) -> float:
     return round(seconds * 1000, 1)
 
 
-def answer_events(svc: Services, question: str) -> Iterator[ServerSentEvent]:
+def answer_events(svc: Services, question: str, history: list[dict] | None = None,
+                  pipeline: str | None = None) -> Iterator[ServerSentEvent]:
     """One question -> the SSE events, with one Langfuse trace around the whole request."""
     t0 = time.perf_counter()
+    pipeline = pipeline or svc.default_pipeline
+    history = history or []
+    config = svc.agent_config if pipeline == "agent" else svc.config
+    # Trace input = the question only (earlier turns would make traces unreadable); their count goes in metadata.
     root = svc.langfuse.start_observation(
         name="answer-question", as_type="span", input=question,
-        metadata={**svc.config, "answerer": gateway.resolve(ANSWERER), "provider": PROVIDER,
+        metadata={**config, "pipeline": pipeline, "history_turns": len(history),
+                  "answerer": gateway.resolve(ANSWERER), "provider": PROVIDER,
                   "commit": os.environ.get("GIT_COMMIT", "unknown")})
     # Day 7: the UI's "View trace" link must open for anyone, not only the Langfuse project owner. A public trace is
     # readable by whoever has its link (the id is random, so it can't be guessed). Contents: the visitor's question,
@@ -147,53 +196,10 @@ def answer_events(svc: Services, question: str) -> Iterator[ServerSentEvent]:
     except Exception:  # a missing link must never fail the answer; the trace itself is still sent
         pass
     try:
-        with step(root, "retrieve-documents", "retriever", input=question, metadata=svc.config) as obs:
-            hits, docs = svc.retrieve(question, obs)
-            obs.update(output=[{"doc_id": h["doc_id"], "title": h["title"]} for h in hits])
-        retrieve_s = time.perf_counter() - t0
-        yield ServerSentEvent(event="sources", data={"documents": hits, "retrieve_ms": ms(retrieve_s)})
-
-        messages = build_messages(question, docs)
-        call = svc.stream(messages)
-        model_name = call.model_id.split("/", 1)[-1]  # "gemini/gemini-3.5-flash-lite" -> model name Langfuse shows
-        with step(root, "generate-answer", "generation", input=messages, model=model_name,
-                  metadata={"provider": PROVIDER, "litellm_model": call.model_id,
-                            "prompt": "answer.py SYSTEM_PROMPT (R0, no guardrails)",
-                            "system_prompt_chars": len(SYSTEM_PROMPT)}) as gen:
-            first_s = None
-            parts: list[str] = []
-            pieces = iter(call)
-            try:
-                for piece in pieces:
-                    if first_s is None:
-                        first_s = time.perf_counter() - t0
-                    parts.append(piece)
-                    yield ServerSentEvent(event="token", data={"text": piece})
-            except GeneratorExit:  # client gone mid-answer: keep what the user did see, for debugging
-                gen.update(output="".join(parts), level="WARNING", status_message="client disconnected mid-answer",
-                           completion_start_time=call.first_token_at)
-                raise
-            finally:
-                pieces.close()  # stop reading the model's stream
-            res = call.result
-            gen.update(output=res.text, completion_start_time=call.first_token_at,
-                       # Langfuse buckets must not overlap: "input" = uncached input only.
-                       usage_details={"input": res.input_tokens - res.cached_input_tokens,
-                                      "input_cached_tokens": res.cached_input_tokens, "output": res.output_tokens},
-                       cost_details={"total": res.cost_usd} if res.cost_usd is not None else None,
-                       metadata={"retries": res.retries, "model_ttft_ms": ms(call.ttft_s or 0)})
-
-        cited = cited_ids(res.text, docs)
-        total_s = time.perf_counter() - t0
-        timings = {"retrieve_ms": ms(retrieve_s), "ttft_ms": ms(first_s) if first_s is not None else None,
-                   "total_ms": ms(total_s)}
-        root.update(output={"answer": res.text, "document_ids": cited}, metadata={"timings": timings})
-        yield ServerSentEvent(event="done", data={
-            "document_ids": cited, "timings": timings, "provider": PROVIDER,
-            "llm": {"model": res.model, "input_tokens": res.input_tokens,
-                    "cached_input_tokens": res.cached_input_tokens, "output_tokens": res.output_tokens,
-                    "cost_usd": res.cost_usd, "retries": res.retries},
-            "trace_url": trace_url})
+        if pipeline == "agent":
+            yield from agent_answer_events(svc, root, question, history, t0, trace_url)
+        else:
+            yield from hybrid_answer_events(svc, root, question, t0, trace_url)
     except GeneratorExit:  # the client closed the connection mid-answer
         root.update(level="WARNING", status_message="client disconnected before the answer finished")
         raise
@@ -204,6 +210,106 @@ def answer_events(svc: Services, question: str) -> Iterator[ServerSentEvent]:
                                                    "trace_url": trace_url})
     finally:
         root.end()
+
+
+def hybrid_answer_events(svc: Services, root: Any, question: str, t0: float,
+                         trace_url: str | None) -> Iterator[ServerSentEvent]:
+    """R3 (the live configuration): one hybrid search, then one streamed answer."""
+    with step(root, "retrieve-documents", "retriever", input=question, metadata=svc.config) as obs:
+        hits, docs = svc.retrieve(question, obs)
+        obs.update(output=[{"doc_id": h["doc_id"], "title": h["title"]} for h in hits])
+    retrieve_s = time.perf_counter() - t0
+    yield ServerSentEvent(event="sources", data={"documents": hits, "retrieve_ms": ms(retrieve_s)})
+
+    messages = build_messages(question, docs)
+    call = svc.stream(messages)
+    model_name = call.model_id.split("/", 1)[-1]  # "gemini/gemini-3.5-flash-lite" -> model name Langfuse shows
+    with step(root, "generate-answer", "generation", input=messages, model=model_name,
+              metadata={"provider": PROVIDER, "litellm_model": call.model_id,
+                        "prompt": "answer.py SYSTEM_PROMPT (R0, no guardrails)",
+                        "system_prompt_chars": len(SYSTEM_PROMPT)}) as gen:
+        first_s = None
+        parts: list[str] = []
+        pieces = iter(call)
+        try:
+            for piece in pieces:
+                if first_s is None:
+                    first_s = time.perf_counter() - t0
+                parts.append(piece)
+                yield ServerSentEvent(event="token", data={"text": piece})
+        except GeneratorExit:  # client gone mid-answer: keep what the user did see, for debugging
+            gen.update(output="".join(parts), level="WARNING", status_message="client disconnected mid-answer",
+                       completion_start_time=call.first_token_at)
+            raise
+        finally:
+            pieces.close()  # stop reading the model's stream
+        res = call.result
+        gen.update(output=res.text, completion_start_time=call.first_token_at,
+                   # Langfuse buckets must not overlap: "input" = uncached input only.
+                   usage_details={"input": res.input_tokens - res.cached_input_tokens,
+                                  "input_cached_tokens": res.cached_input_tokens, "output": res.output_tokens},
+                   cost_details={"total": res.cost_usd} if res.cost_usd is not None else None,
+                   metadata={"retries": res.retries, "model_ttft_ms": ms(call.ttft_s or 0)})
+
+    cited = cited_ids(res.text, docs)
+    total_s = time.perf_counter() - t0
+    timings = {"retrieve_ms": ms(retrieve_s), "ttft_ms": ms(first_s) if first_s is not None else None,
+               "total_ms": ms(total_s)}
+    root.update(output={"answer": res.text, "document_ids": cited}, metadata={"timings": timings})
+    yield ServerSentEvent(event="done", data={
+        "document_ids": cited, "timings": timings, "provider": PROVIDER,
+        "llm": {"model": res.model, "calls": 1, "input_tokens": res.input_tokens,
+                "cached_input_tokens": res.cached_input_tokens, "output_tokens": res.output_tokens,
+                "cost_usd": res.cost_usd, "retries": res.retries},
+        "trace_url": trace_url})
+
+
+def llm_totals(results: list) -> dict:
+    """Tokens and list-price cost over every model call of one question (cost None if any call has no price)."""
+    costs = [r.cost_usd for r in results]
+    return {"model": results[-1].model if results else None, "calls": len(results),
+            "input_tokens": sum(r.input_tokens for r in results),
+            "cached_input_tokens": sum(r.cached_input_tokens for r in results),
+            "output_tokens": sum(r.output_tokens for r in results),
+            "cost_usd": None if None in costs else sum(costs), "retries": sum(r.retries for r in results)}
+
+
+def agent_answer_events(svc: Services, root: Any, question: str, history: list[dict], t0: float,
+                        trace_url: str | None) -> Iterator[ServerSentEvent]:
+    """R5: the LangGraph agent plans and runs its searches through the MCP tools, then streams the same answer
+    prompt. The SSE contract is unchanged (sources, token..., done); done adds the agent's own record."""
+    cancel = threading.Event()
+    events = svc.agent(question, history, root, cancel)
+    retrieve_s = first_s = None
+    final: dict = {}
+    try:
+        for kind, value in events:
+            if kind == "sources":
+                retrieve_s = time.perf_counter() - t0
+                yield ServerSentEvent(event="sources", data={"documents": value, "retrieve_ms": ms(retrieve_s)})
+            elif kind == "token":
+                if first_s is None:
+                    first_s = time.perf_counter() - t0
+                yield ServerSentEvent(event="token", data={"text": value})
+            elif kind == "final":
+                final = value
+    except GeneratorExit:
+        cancel.set()  # the draft step stops reading the model's stream at its next piece
+        raise
+    finally:
+        events.close()  # ends the graph run and the MCP session (waits for the step that is running)
+    total_s = time.perf_counter() - t0
+    timings = {"retrieve_ms": ms(retrieve_s) if retrieve_s is not None else None,
+               "ttft_ms": ms(first_s) if first_s is not None else None, "total_ms": ms(total_s)}
+    record = {"standalone_question": final.get("standalone"), "searches": final.get("searches", []),
+              "planning_rounds": final.get("rounds", 0), "llm_calls": final.get("llm_calls", 0),
+              "stop_reason": final.get("stop_reason"), "notes": final.get("notes", [])}
+    cited = final.get("document_ids", [])
+    root.update(output={"answer": final.get("answer", ""), "document_ids": cited},
+                metadata={"timings": timings, "agent": record})
+    yield ServerSentEvent(event="done", data={
+        "document_ids": cited, "timings": timings, "provider": PROVIDER, "llm": llm_totals(final.get("llm", [])),
+        "agent": record, "trace_url": trace_url})
 
 
 def limiter_from_env() -> RateLimiter:
@@ -241,6 +347,14 @@ def create_app(services: Services | None = None, limiter: RateLimiter | None = N
             raise HTTPException(status_code=503, detail=f"database unreachable ({type(e).__name__})")
         return {"status": "ok"}
 
+    @app.get("/api/config")
+    def config() -> dict:
+        """What this server runs, so an eval run can save it next to its results (no secrets: settings only)."""
+        svc = app.state.svc
+        return {"default_pipeline": svc.default_pipeline, "commit": os.environ.get("GIT_COMMIT", "unknown"),
+                "answerer": gateway.resolve(ANSWERER), "provider": PROVIDER,
+                "pipelines": {"hybrid": svc.config, **({"agent": svc.agent_config} if svc.agent else {})}}
+
     def rate_limit(req: AskRequest, request: Request) -> None:
         """A dependency, so it runs before the response starts: the client gets a real HTTP 429, not a 200 stream
         with an error inside. It takes the body too, so FastAPI calls it only for a valid question (a 422 is not
@@ -251,10 +365,17 @@ def create_app(services: Services | None = None, limiter: RateLimiter | None = N
             raise HTTPException(status_code=429, detail=rejected.message,
                                 headers={"Retry-After": str(rejected.retry_after_s)})
 
+    def pipeline_available(req: AskRequest) -> None:
+        """Before the rate limit, so a request this server can't serve does not use up the allowance."""
+        if req.pipeline == "agent" and app.state.svc.agent is None:
+            raise HTTPException(status_code=400, detail="The agent pipeline is not enabled on this server.")
+
     # FastAPI sends keep-alive comments while we wait; drive_in_thread keeps blocking work off the event loop.
     @app.post("/api/ask", response_class=EventSourceResponse)
-    async def ask(req: AskRequest, _: Annotated[None, Depends(rate_limit)]) -> AsyncIterator[ServerSentEvent]:
-        async for event in drive_in_thread(answer_events(app.state.svc, req.question)):
+    async def ask(req: AskRequest, _p: Annotated[None, Depends(pipeline_available)],
+                  _: Annotated[None, Depends(rate_limit)]) -> AsyncIterator[ServerSentEvent]:
+        history = [t.model_dump() for t in req.history]
+        async for event in drive_in_thread(answer_events(app.state.svc, req.question, history, req.pipeline)):
             yield event
 
     return app
@@ -271,7 +392,10 @@ async def drive_in_thread(gen: Iterator) -> AsyncIterator:
     (seen on the VM 2026-11-29: the cut-off request's trace had only its retrieval steps). Here the cancellation
     arrives at our `await`, and `finally` closes the generator: its GeneratorExit handler marks the trace
     "client disconnected" and every step is ended. The step running at that moment finishes first (anyio waits
-    for the thread), so close() never hits a generator that is still executing."""
+    for the thread), so close() never hits a generator that is still executing.
+    Day 8: close() itself runs in a worker thread, shielded from the cancellation. Closing the agent waits for the
+    graph step that is running (measured: LangGraph's stream close blocks until the node returns, e.g. a planner
+    call); on the event loop that would freeze every other request for that time."""
     try:
         while True:
             item = await anyio.to_thread.run_sync(next, gen, _END)
@@ -279,7 +403,8 @@ async def drive_in_thread(gen: Iterator) -> AsyncIterator:
                 return
             yield item
     finally:
-        gen.close()
+        with anyio.CancelScope(shield=True):
+            await anyio.to_thread.run_sync(gen.close)
 
 
 app = create_app()

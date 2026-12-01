@@ -6,17 +6,25 @@ completeness, answer document recall, extra documents, latency p50/p95 and cost 
 Saves progress after every question, so a run stopped by a daily rate limit resumes with
 --resume <run folder>. A run folder is finished when metrics.json exists.
 
+Two ways to get the answers:
+  local (default)  R0: SQLite keyword search + one answer call, in this process (laptop).
+  --api URL        Day 8: POST each question to the Groundwork API (/api/ask) and read its SSE stream, so the run
+                   measures exactly what the live system serves. --pipeline hybrid = R3, --pipeline agent = R5.
+                   The server's settings (GET /api/config: pipeline, budget, models, commit) go into config.json.
+                   The API's rate limit must be off for the run (RATE_LIMIT_PER_IP_HOUR=0, RATE_LIMIT_PER_DAY=0).
+
 Usage:
   python evals/run_answers.py --run-id R0-bm25                       (100-question dev slice)
   python evals/run_answers.py --run-id probe --limit 5 --results-dir <somewhere else>
   python evals/run_answers.py --resume results/R0-bm25__20261122-090000
+  python evals/run_answers.py --run-id R5-agent --api http://backend:8000 --pipeline agent --hardware "..."
 """
 import argparse
 import json
 import platform
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -46,6 +54,64 @@ def load_questions(slice_name: str, limit: int) -> list[dict]:
     return rows[:limit] if limit else rows
 
 
+class ApiError(Exception):
+    """The API refused or failed a question (HTTP error or an `error` event): the run stops, resumable."""
+
+
+def ask_api(url: str, question: str, pipeline: str) -> dict:
+    """One question through POST /api/ask; reads the SSE stream to the end. Times are measured here (client side)."""
+    import httpx
+
+    t0 = time.perf_counter()
+    sources, parts, done, first = [], [], None, None
+    with httpx.stream("POST", f"{url}/api/ask", json={"question": question, "pipeline": pipeline},
+                      headers={"Accept": "text/event-stream"}, timeout=httpx.Timeout(10.0, read=300.0)) as r:
+        if r.status_code != 200:
+            raise ApiError(f"HTTP {r.status_code}: {r.read().decode(errors='replace')[:300]}")
+        event, data = None, []
+        for line in r.iter_lines():
+            if line.startswith("event:"):
+                event = line[6:].strip()
+            elif line.startswith("data:"):
+                data.append(line[5:].strip())
+            elif line == "" and event:
+                payload = json.loads("".join(data))
+                if event == "sources":
+                    sources = payload["documents"]
+                elif event == "token":
+                    first = first or time.perf_counter()
+                    parts.append(payload["text"])
+                elif event == "done":
+                    done = payload
+                elif event == "error":
+                    raise ApiError(f"{payload.get('message')} (trace {payload.get('trace_url')})")
+                event, data = None, []
+    if done is None:
+        raise ApiError("stream ended without a done event")
+    return {"answer": "".join(parts), "sources": sources, "done": done,
+            "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+            "ttft_ms": round((first - t0) * 1000, 1) if first else None}
+
+
+def run_one_api(url: str, pipeline: str, q: dict) -> dict:
+    res = ask_api(url, q["question"], pipeline)
+    done, llm = res["done"], res["done"]["llm"]
+    rec = {"answer": res["answer"], "document_ids": done["document_ids"],
+           "retrieved": [s["doc_id"] for s in res["sources"]],
+           "retrieval_ms": done["timings"]["retrieve_ms"], "server_ttft_ms": done["timings"]["ttft_ms"],
+           "server_total_ms": done["timings"]["total_ms"], "ttft_ms": res["ttft_ms"],
+           "latency_ms": res["latency_ms"],  # client side: request sent -> done event
+           "answer_ms": None,
+           "answer_tokens_in": llm["input_tokens"], "answer_tokens_out": llm["output_tokens"],
+           "answer_cost_usd": llm["cost_usd"], "answer_retries": llm["retries"], "llm_calls": llm.get("calls", 1),
+           "trace_url": done.get("trace_url")}
+    if "agent" in done:
+        a = done["agent"]
+        rec.update(agent_searches=a["searches"], agent_rounds=a["planning_rounds"], agent_stop=a["stop_reason"],
+                   agent_notes=a["notes"], standalone_question=a["standalone_question"])
+    return score(q, rec)
+
+
 def run_one(conn, q: dict, k: int) -> dict:
     t0 = time.perf_counter()
     retrieved = [h["doc_id"] for h in search(conn, q["question"], k=k)]
@@ -53,23 +119,38 @@ def run_one(conn, q: dict, k: int) -> dict:
     t1 = time.perf_counter()
     ans = answer(q["question"], docs)
     t2 = time.perf_counter()
+    llm = ans["llm"]
+    return score(q, {
+        "answer": ans["answer"], "document_ids": ans["document_ids"], "retrieved": retrieved,
+        "retrieval_ms": round((t1 - t0) * 1000, 1),
+        "answer_ms": round((t2 - t1) * 1000, 1),
+        "latency_ms": round((t2 - t0) * 1000, 1),  # what a user waits: retrieval + answer (judge excluded)
+        "answer_tokens_in": llm.input_tokens,
+        "answer_tokens_out": llm.output_tokens,
+        "answer_cost_usd": llm.cost_usd,
+        "answer_retries": llm.retries,
+    })
 
-    clean = strip_citations(ans["answer"])
+
+def score(q: dict, rec: dict) -> dict:
+    """Judge one answer (own judge) and build its per_question.jsonl record."""
+    clean = strip_citations(rec["answer"])
     corr = judge_correctness(q["question"], q["gold_answer"], clean)
     comp = judge_completeness(clean, q["answer_facts"])
 
-    expected, cited = set(q["expected_doc_ids"]), ans["document_ids"]
-    llm = ans["llm"]
+    expected, cited = set(q["expected_doc_ids"]), rec["document_ids"]
     judge_usage: dict = {}
     for part in (corr["usage"], comp["usage"]):
         for key, val in part.items():
             judge_usage[key] = judge_usage.get(key, 0) + val
+    retrieved = rec.pop("retrieved")
     return {
         "question_id": q["question_id"],
         "question_type": q["question_type"],
-        "answer": ans["answer"],
-        "document_ids": cited,
+        "answer": rec.pop("answer"),
+        "document_ids": rec.pop("document_ids"),
         "retrieved": retrieved,
+        "retrieval_recall": len(expected & set(retrieved)) / len(expected) if expected else None,
         "expected": q["expected_doc_ids"],
         "correct": corr["correct"],
         "judge_reason": corr["reason"],
@@ -78,15 +159,15 @@ def run_one(conn, q: dict, k: int) -> dict:
         "score": (1.0 if corr["correct"] else 0.0) * comp["completeness"] / 100,
         "answer_doc_recall": len(expected & set(cited)) / len(expected) if expected else None,
         "extra_docs": len(set(cited) - expected) if expected else None,
-        "retrieval_ms": round((t1 - t0) * 1000, 1),
-        "answer_ms": round((t2 - t1) * 1000, 1),
-        "latency_ms": round((t2 - t0) * 1000, 1),  # what a user waits: retrieval + answer (judge excluded)
-        "answer_tokens_in": llm.input_tokens,
-        "answer_tokens_out": llm.output_tokens,
-        "answer_cost_usd": llm.cost_usd,
-        "answer_retries": llm.retries,
+        **rec,  # timings, tokens, cost (and, through the API, the agent's searches)
         "judge_usage": judge_usage,
     }
+
+
+def pct(values: list, p: float) -> float | None:
+    """Percentile over the values that exist (a local run has no TTFT; an API run has no separate answer time)."""
+    vals = [v for v in values if v is not None]
+    return percentile(vals, p) if vals else None
 
 
 def aggregate(per_q: list[dict]) -> dict:
@@ -106,7 +187,14 @@ def aggregate(per_q: list[dict]) -> dict:
         "overall_by_type": {t: round(mean(v), 4) for t, v in sorted(by_type.items())},
         "latency_ms_p50": percentile([r["latency_ms"] for r in per_q], 50),
         "latency_ms_p95": percentile([r["latency_ms"] for r in per_q], 95),
-        "answer_ms_p50": percentile([r["answer_ms"] for r in per_q], 50),
+        "answer_ms_p50": pct([r.get("answer_ms") for r in per_q], 50),
+        "ttft_ms_p50": pct([r.get("ttft_ms") for r in per_q], 50),  # API runs: client side, request -> first token
+        "ttft_ms_p95": pct([r.get("ttft_ms") for r in per_q], 95),
+        "retrieval_recall": mean([r["retrieval_recall"] for r in with_docs if r.get("retrieval_recall") is not None]),
+        "llm_calls_per_question": mean([r.get("llm_calls", 1) for r in per_q]),
+        "searches_per_question": mean([len(r["agent_searches"]) for r in per_q if "agent_searches" in r]),
+        "agent_stop_reasons": dict(Counter(r["agent_stop"] for r in per_q if "agent_stop" in r)),
+        "agent_fallbacks": sum(1 for r in per_q for n in r.get("agent_notes", []) if "fallback" in n or "failed" in n),
         "answer_cost_usd_per_question": None if None in costs else mean(costs),
         "judge_calls_total": sum(r["judge_usage"].get("calls", 0) for r in per_q),
         "judge_tokens_total": sum(judge_tokens),
@@ -123,7 +211,10 @@ def write_summary(path: Path, run_id: str, cfg: dict, m: dict) -> None:
         "",
         f"- Retriever: {cfg['retriever']} top {cfg['k']}  |  answerer: {cfg['answerer']}  |  judge: {cfg['judge']} (own judge)",
         f"- Slice: {cfg['slice']} ({m['n_questions']} questions)",
-        f"- Latency = retrieval + answer, measured from {cfg['hardware']} calling the provider's free tier; judge time excluded",
+        (f"- Latency = request sent -> done event, measured by the harness calling the API ({cfg['api']}, "
+         f"commit {cfg['server'].get('commit')}) on {cfg['hardware']}; models on the provider's free tier; judge time excluded"
+         if cfg.get("api") else
+         f"- Latency = retrieval + answer, measured from {cfg['hardware']} calling the provider's free tier; judge time excluded"),
         "- Own judge = the benchmark's published prompts on our judge model. Not the official score: different judge",
         "  model, no LLM re-check of gold documents, citations removed by regex. Extra docs are not LLM-checked for",
         "  'valid' extras, so they are an upper bound.",
@@ -136,6 +227,15 @@ def write_summary(path: Path, run_id: str, cfg: dict, m: dict) -> None:
         f"| Answer doc recall (cited vs expected) | {fmt(m['answer_doc_recall'])} |",
         f"| Extra docs per question (upper bound) | {fmt(m['extra_docs_per_question'], 2)} |",
         f"| Latency p50 / p95 (ms) | {fmt(m['latency_ms_p50'], 0)} / {fmt(m['latency_ms_p95'], 0)} |",
+        *([f"| TTFT p50 / p95 (ms) | {fmt(m['ttft_ms_p50'], 0)} / {fmt(m['ttft_ms_p95'], 0)} |"]
+          if m.get("ttft_ms_p50") is not None else []),
+        *([f"| Retrieval recall (top {cfg['k']} sources vs expected) | {fmt(m['retrieval_recall'])} |"]
+          if m.get("retrieval_recall") is not None else []),
+        *([f"| LLM calls per question | {fmt(m['llm_calls_per_question'], 2)} |"] if cfg.get("api") else []),
+        *([f"| Searches per question (agent) | {fmt(m['searches_per_question'], 2)} |",
+           f"| Agent stop reasons | {m['agent_stop_reasons']} |",
+           f"| Agent fallbacks / failed steps | {m['agent_fallbacks']} |"]
+          if m.get("searches_per_question") is not None else []),
         f"| Answer cost per question (list price, USD) | {'n/a' if cost is None else f'{cost:.5f}'} |",
         f"| Judge calls / tokens (total) | {m['judge_calls_total']} / {m['judge_tokens_total']} |",
         f"| Judge cost, whole run (list price, USD) | {m.get('judge_cost_usd_total', 0.0):.4f} |",
@@ -158,6 +258,9 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="only the first N questions (measurement/testing)")
     ap.add_argument("--k", type=int, default=10, help="documents given to the answerer")
     ap.add_argument("--results-dir", default=str(ROOT / "results"))
+    ap.add_argument("--api", default="", help="Groundwork API base URL, e.g. http://backend:8000 (Day 8)")
+    ap.add_argument("--pipeline", choices=["hybrid", "agent"], default="hybrid", help="with --api: R3 or R5")
+    ap.add_argument("--hardware", default="", help="where the run (and, with --api, the API) runs")
     args = ap.parse_args()
 
     if args.resume:
@@ -173,9 +276,19 @@ def main() -> None:
             "run_id": args.run_id, "retriever": "keyword", "k": args.k, "slice": args.slice, "limit": args.limit,
             "answerer": resolve("answerer"), "judge": resolve("judge"),
             "max_doc_chars": answer_mod.MAX_DOC_CHARS,
-            "hardware": f"laptop ({platform.processor() or platform.machine()})",
+            "hardware": args.hardware or f"laptop ({platform.processor() or platform.machine()})",
             "warmup_queries": WARMUP_QUERIES,
         }
+        if args.api:
+            import httpx
+
+            api = args.api.rstrip("/")
+            server = httpx.get(f"{api}/api/config", timeout=10).raise_for_status().json()
+            if args.pipeline not in server["pipelines"]:
+                raise SystemExit(f"the API at {api} does not serve the {args.pipeline} pipeline")
+            cfg.update(retriever=f"API pipeline {args.pipeline}", api=api, pipeline=args.pipeline,
+                       answerer=server["answerer"], server=server, warmup_queries=0,
+                       k=server["pipelines"][args.pipeline].get("k", args.k))
         run_dir.mkdir(parents=True)
         (run_dir / "config.json").write_text(json.dumps(cfg, indent=2))
         (run_dir / "config.yaml").write_text("".join(f"{k}: {json.dumps(v)}\n" for k, v in cfg.items()))
@@ -194,13 +307,17 @@ def main() -> None:
     todo = [q for q in questions if q["question_id"] not in done]
     print(f"{run_dir.name}: {len(done)} done, {len(todo)} to go", flush=True)
 
-    conn = connect()
-    warm_up(lambda question: search(conn, question, k=cfg["k"]))  # untimed; see run_retrieval.warm_up
+    if cfg.get("api"):  # the API is a long-running server: its caches are already warm, no warm-up questions
+        get_record = lambda q: run_one_api(cfg["api"], cfg["pipeline"], q)  # noqa: E731
+    else:
+        conn = connect()
+        warm_up(lambda question: search(conn, question, k=cfg["k"]))  # untimed; see run_retrieval.warm_up
+        get_record = lambda q: run_one(conn, q, cfg["k"])  # noqa: E731
     for i, q in enumerate(todo, 1):
         try:
-            rec = run_one(conn, q, cfg["k"])
-        except litellm.RateLimitError as e:
-            print(f"\nStopped by a rate limit after {len(done) + i - 1} questions: {str(e)[:200]}")
+            rec = get_record(q)
+        except (litellm.RateLimitError, ApiError) as e:
+            print(f"\nStopped after {len(done) + i - 1} questions: {type(e).__name__}: {str(e)[:300]}")
             print(f"Progress is saved. Continue later with:\n  python evals/run_answers.py --resume {run_dir}")
             sys.exit(2)
         with pq_file.open("a", encoding="utf-8") as f:

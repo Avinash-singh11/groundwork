@@ -54,3 +54,16 @@ export function toSaved(convs: Conversation[]): Conversation[] {
     .filter((c) => c.turns.length > 0)
     .slice(0, MAX_CONVERSATIONS);
 }
+
+/** Day 8 (R5): earlier turns sent with a new question in the same thread, so the agent's Route step can rewrite a
+ * follow-up ("and who owns it?") into a standalone question. Only finished answers, the last 3, each answer cut to
+ * 2,000 characters (the server reads 1,500). The R3 pipeline ignores them. */
+export const FOLLOW_UP_TURNS = 3;
+export const FOLLOW_UP_ANSWER_CHARS = 2000;
+
+export function followUpHistory(turns: Turn[]): { question: string; answer: string }[] {
+  return turns
+    .filter((t) => t.status === "done" && t.text.trim() !== "")
+    .slice(-FOLLOW_UP_TURNS)
+    .map((t) => ({ question: t.question, answer: t.text.slice(0, FOLLOW_UP_ANSWER_CHARS) }));
+}

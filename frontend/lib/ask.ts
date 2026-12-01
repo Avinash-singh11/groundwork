@@ -16,14 +16,20 @@ export interface AskHandlers {
 /** A failure before or outside the stream (network, HTTP status, stream cut). The message is shown to the user. */
 export class AskError extends Error {}
 
-/** POST the question and call the handlers as each SSE event arrives. Resolves when the stream ends. */
-export async function ask(question: string, handlers: AskHandlers, signal: AbortSignal): Promise<void> {
+/** POST the question and call the handlers as each SSE event arrives. Resolves when the stream ends.
+ * history = earlier turns of the same thread (followUpHistory); the server's pipeline decides whether to use them. */
+export async function ask(
+  question: string,
+  handlers: AskHandlers,
+  signal: AbortSignal,
+  history: { question: string; answer: string }[] = [],
+): Promise<void> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}/api/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, history }),
       signal,
     });
   } catch (e) {
