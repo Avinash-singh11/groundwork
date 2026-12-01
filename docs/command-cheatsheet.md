@@ -190,7 +190,7 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | Vercel: Add New -> Project -> import repo (Only select repositories) -> Root Directory `frontend` -> env `NEXT_PUBLIC_API_URL` -> Deploy | Builds and hosts the UI; every push to main redeploys | Once; check the value has no trailing space (eye icon) |
 | `NEXT_PUBLIC_*` variables | Baked into the browser code at BUILD time | A changed value needs a redeploy; a stray space breaks every call |
 | `Ctrl+Shift+R` | Hard reload: skips the browser's cached copy of the page code | After a new deploy when the page still behaves like the old one |
-| Right-click "View trace" -> Open in InPrivate window | Opens the trace as a logged-out visitor | Checking what recruiters see |
+| Right-click "View trace" -> Open in InPrivate window | Opens the trace as a logged-out visitor | Checking what a public visitor sees |
 
 ## Project scripts (PowerShell on the laptop, from the repo folder)
 | Command | What it does | When to use it |
@@ -225,3 +225,9 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `docker run -d --name gw-<run> --network infra_default -v ~/groundwork:/app -w /app groundwork-backend python -I evals/run_answers.py --run-id <run id> --api http://backend:8000 --pipeline hybrid\|agent --hardware 'Oracle VM A1.Flex 4 OCPU (ARM)'` | Dev-100 answer run through the live API (R3 = hybrid, R5 = agent), in the background; keys come from the mounted .env | Each answer run from R3 on (rate limits must be 0 in infra/.env meanwhile) |
 | `docker logs -f gw-<run>` | Follows a background run's output (Ctrl+C stops watching, not the run) | Checking progress |
 | `docker run --rm --network infra_default -v ~/groundwork:/app -w /app groundwork-backend python -I evals/run_answers.py --resume results/<run folder>` | Continues an answer run that stopped (rate limit or API error) | The day after a run stops |
+| `docker logs --tail 3 gw-<run>` | Last 3 lines of a background run, then returns to the prompt (no follow) | Quick progress check; `saved ...` + `overall=...` = finished, `Stopped after ...` = resume later |
+| `docker ps --filter name=gw-<run>` | Shows the container only if it is still running | Is the run still going? Empty list = it ended |
+| `docker stats --no-stream gw-<run>` | One snapshot of the container's CPU, memory and network | A long gap between log lines: small CPU + changing NET I/O = waiting on the model/judge (normal) |
+| `sed -i '/^RATE_LIMIT_/d' infra/.env` then `docker compose up -d backend` (in infra/, with GIT_COMMIT) | Deletes the RATE_LIMIT_ lines (back to the defaults 10/IP/h, 300/day) and recreates the API with them | Right after every answer run through the API |
+| `exit` | Leaves the SSH session (prompt goes back to `PS C:\...>`) | Before scp to the laptop |
+| `ssh` drops with `client_loop: send disconnect: Connection reset` | Your connection died; containers on the VM keep running | Just ssh in again; the run is unaffected |

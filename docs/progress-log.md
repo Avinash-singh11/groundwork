@@ -5,6 +5,24 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-12-01 - Day 8 (calendar Day 10): R5 agent + MCP tool server built and deployed; R3 answer baseline run
+
+- Done: LangGraph agent (Route -> Plan -> Retrieve -> Read -> Draft -> Verify pass-through) with budget 3 searches /
+  4 LLM calls / 2 plan rounds / 30 s; MCP server (8 tools: search_all + 6 per-source + get_document) as compose service
+  `mcp` (internal, stateless HTTP); follow-up memory (Route rewrites with the last 3 turns; UI sends history);
+  source filters in BM25 (literal field, index rebuilt) and vector (iterative scan); API `pipeline` + /api/config;
+  harness `--api` mode. Deployed on the VM; smoke test OK (real Gemini tool calls, correct runbook cited).
+- Files: backend/groundwork/{agent/graph.py, agent/toolclient.py, tools/server.py (new), api/main.py, llm/gateway.py,
+  retrieval/{bm25_pg,vector,hybrid}.py, ingest/load_pg.py}, backend/tests/test_agent.py (new), evals/run_answers.py,
+  infra/docker-compose.yml, configs/models.yaml, frontend/{lib/history.ts, lib/ask.ts, lib/types.ts, Workspace.tsx}.
+- Numbers: R3 hybrid answers overall 0.607, correct 0.700, complete 0.650, p50/p95 1772/4608 ms via API on the VM
+  (results/R3-hybrid-fixed__20261201-105300) vs R0 0.580 (results/R0-bm25__20261123-074058). Tests: backend 42/42.
+- Problems: filtered vector search is slow when cold (probe: 2346 ms cold, 102 ms warm, docs+confluence); left to R7.
+  R5 run not started: Gemini free quota (~500/day) was used by the R3 run. Rate limits restored after the run.
+- Waiting on owner: commit today's files; repo public + About + pin; regenerate DuckDNS token; retype Vercel env value.
+- Next step: R5 run on the VM (rate limits 0, `--pipeline agent --run-id R5-agent`), compare with R3 0.607, then
+  decide (with owner) whether PIPELINE=agent goes live.
+
 ## 2026-11-30 (afternoon) - Day 7 (calendar Day 9): public deploy, rate limits, chat threads, public traces, README
 
 - Done: public link live. UI https://groundwork-six-omega.vercel.app (Vercel), API https://groundwork-rag.duckdns.org
