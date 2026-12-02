@@ -104,7 +104,8 @@ export function Workspace() {
               update(id, (t) => ({ ...t, text: "", status: "answering", retracted: (t.retracted ?? 0) + 1 })),
             // R6: done.answer is the final text (failed sentences removed, or the refusal); other pipelines send none.
             onDone: (done) => update(id, (t) => ({ ...t, done, text: done.answer ?? t.text, status: "done" })),
-            onError: (message, traceUrl) => update(id, (t) => ({ ...t, status: "error", error: { message, traceUrl } })),
+            onError: (message, traceUrl, steps) =>
+              update(id, (t) => ({ ...t, status: "error", error: { message, traceUrl, steps } })),
           },
           ctrl.signal,
           history,

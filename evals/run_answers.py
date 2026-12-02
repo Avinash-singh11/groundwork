@@ -21,6 +21,12 @@ Usage:
   python evals/run_answers.py --run-id R5-agent --api http://backend:8000 --pipeline agent --hardware "..."
   python evals/run_answers.py --run-id R6-probe --api http://backend:8000 --pipeline guarded --per-type 2 ...
       (--per-type N: N questions of every type from the slice, picked with a fixed seed: a probe across all types)
+  python evals/run_answers.py --run-id R3-hybrid-fixed-golden --slice golden --api http://backend:8000 ...
+      (Day 10: the frozen synthetic golden set, evals/golden_set_100.json, scored the same way)
+  python evals/run_answers.py --run-id R7-fast --api http://backend:8000 --pipeline fast ...
+      (Day 11: cache + router + parallel search + backup model; done.route / done.cache are saved per question)
+  python evals/run_answers.py --run-id R8-gemini-3-flash --api http://backend:8000 --answerer gemini/gemini-3-flash-preview
+      (Day 12: the R3 pipeline with another answer model; the model must be in configs/models.yaml r8_answerers)
 """
 import argparse
 import json
@@ -48,13 +54,21 @@ from judge import judge_completeness, judge_correctness  # noqa: E402
 
 
 PROBE_SEED = 9  # fixed: a --per-type probe always picks the same questions
+GOLDEN = ROOT / "evals/golden_set_100.json"  # Day 10, built by evals/make_golden.py
 
 
 def load_questions(slice_name: str, limit: int, per_type: int = 0) -> list[dict]:
-    rows = pq.read_table(
-        QUESTIONS,
-        columns=["question_id", "question_type", "question", "expected_doc_ids", "gold_answer", "answer_facts"],
-    ).to_pylist()
+    if slice_name == "golden":
+        meta = json.loads(GOLDEN.read_text(encoding="utf-8"))
+        if meta["status"] != "frozen":
+            raise SystemExit(f"{GOLDEN} is not frozen yet (hand-check first: make_golden.py apply-review)")
+        rows = [{k: q[k] for k in ("question_id", "question_type", "question", "expected_doc_ids", "gold_answer",
+                                   "answer_facts")} for q in meta["questions"]]
+    else:
+        rows = pq.read_table(
+            QUESTIONS,
+            columns=["question_id", "question_type", "question", "expected_doc_ids", "gold_answer", "answer_facts"],
+        ).to_pylist()
     if slice_name == "dev":
         wanted = set(json.loads(DEV_SLICE.read_text())["question_ids"])
         rows = [r for r in rows if r["question_id"] in wanted]
@@ -72,13 +86,14 @@ class ApiError(Exception):
     """The API refused or failed a question (HTTP error or an `error` event): the run stops, resumable."""
 
 
-def ask_api(url: str, question: str, pipeline: str) -> dict:
+def ask_api(url: str, question: str, pipeline: str, answerer: str | None = None) -> dict:
     """One question through POST /api/ask; reads the SSE stream to the end. Times are measured here (client side)."""
     import httpx
 
     t0 = time.perf_counter()
     sources, parts, done, first, checks, retracted = [], [], None, None, [], []
-    with httpx.stream("POST", f"{url}/api/ask", json={"question": question, "pipeline": pipeline},
+    body = {"question": question, "pipeline": pipeline, **({"answerer": answerer} if answerer else {})}
+    with httpx.stream("POST", f"{url}/api/ask", json=body,
                       headers={"Accept": "text/event-stream"}, timeout=httpx.Timeout(10.0, read=300.0)) as r:
         if r.status_code != 200:
             raise ApiError(f"HTTP {r.status_code}: {r.read().decode(errors='replace')[:300]}")
@@ -114,8 +129,8 @@ def ask_api(url: str, question: str, pipeline: str) -> dict:
             "ttft_ms": round((first - t0) * 1000, 1) if first else None}
 
 
-def run_one_api(url: str, pipeline: str, q: dict) -> dict:
-    res = ask_api(url, q["question"], pipeline)
+def run_one_api(url: str, pipeline: str, q: dict, answerer: str | None = None) -> dict:
+    res = ask_api(url, q["question"], pipeline, answerer)
     done, llm = res["done"], res["done"]["llm"]
     rec = {"answer": res["answer"], "document_ids": done["document_ids"],
            "retrieved": [s["doc_id"] for s in res["sources"]],
@@ -125,7 +140,10 @@ def run_one_api(url: str, pipeline: str, q: dict) -> dict:
            "answer_ms": None,
            "answer_tokens_in": llm["input_tokens"], "answer_tokens_out": llm["output_tokens"],
            "answer_cost_usd": llm["cost_usd"], "answer_retries": llm["retries"], "llm_calls": llm.get("calls", 1),
+           "answer_model": llm.get("model"), "fallback_from": llm.get("fallback_from"),
            "trace_url": done.get("trace_url")}
+    if "route" in done:  # R7: which path answered (fast | agent | cache) and the cache lookup
+        rec.update(route=done["route"], cache=done["cache"])
     if "agent" in done:
         a = done["agent"]
         rec.update(agent_searches=a["searches"], agent_rounds=a["planning_rounds"], agent_stop=a["stop_reason"],
@@ -220,6 +238,8 @@ def aggregate(per_q: list[dict]) -> dict:
         "agent_stop_reasons": dict(Counter(r["agent_stop"] for r in per_q if "agent_stop" in r)),
         "agent_fallbacks": sum(1 for r in per_q for n in r.get("agent_notes", []) if "fallback" in n or "failed" in n),
         **guardrail_metrics(per_q),
+        **fast_metrics(per_q),
+        "answer_fallbacks": sum(1 for r in per_q if r.get("fallback_from")),
         "answer_cost_usd_per_question": None if None in costs else mean(costs),
         "judge_calls_total": sum(r["judge_usage"].get("calls", 0) for r in per_q),
         "judge_tokens_total": sum(judge_tokens),
@@ -227,6 +247,27 @@ def aggregate(per_q: list[dict]) -> dict:
         "judge_output_tokens_total": sum(r["judge_usage"].get("output_tokens", 0) for r in per_q),
         "judge_cost_usd_total": sum(r["judge_usage"].get("cost_usd", 0.0) for r in per_q),
     }
+
+
+def fast_metrics(per_q: list[dict]) -> dict:
+    """R7 only (empty for other runs): how questions were routed, the cache, and scores per path."""
+    f = [r for r in per_q if "route" in r]
+    if not f:
+        return {}
+    by_path = defaultdict(list)
+    for r in f:
+        by_path[r["route"]["path"]].append(r)
+    sims = [r["cache"].get("best_similarity") for r in f if r["cache"].get("best_similarity") is not None]
+    return {"fast": {
+        "paths": {p: len(v) for p, v in sorted(by_path.items())},
+        "overall_by_path": {p: round(mean([r["score"] for r in v]), 4) for p, v in sorted(by_path.items())},
+        "latency_ms_p50_by_path": {p: pct([r["latency_ms"] for r in v], 50) for p, v in sorted(by_path.items())},
+        "router_errors": sum(1 for r in f if r["route"].get("error")),
+        "cache_hits": sum(1 for r in f if r["cache"].get("hit")),
+        "cache_best_similarity_max": max(sims) if sims else None,
+        "paths_by_type": {t: dict(Counter(r["route"]["path"] for r in f if r["question_type"] == t))
+                          for t in sorted({r["question_type"] for r in f})},
+    }}
 
 
 def guardrail_metrics(per_q: list[dict]) -> dict:
@@ -288,6 +329,8 @@ def write_summary(path: Path, run_id: str, cfg: dict, m: dict) -> None:
            f"| Agent fallbacks / failed steps | {m['agent_fallbacks']} |"]
           if m.get("searches_per_question") is not None else []),
         *guardrail_rows(m.get("guardrails")),
+        *fast_rows(m.get("fast")),
+        *([f"| Answers from the backup model | {m['answer_fallbacks']} |"] if cfg.get("api") else []),
         f"| Answer cost per question (list price, USD) | {'n/a' if cost is None else f'{cost:.5f}'} |",
         f"| Judge calls / tokens (total) | {m['judge_calls_total']} / {m['judge_tokens_total']} |",
         f"| Judge cost, whole run (list price, USD) | {m.get('judge_cost_usd_total', 0.0):.4f} |",
@@ -300,6 +343,17 @@ def write_summary(path: Path, run_id: str, cfg: dict, m: dict) -> None:
         "",
     ]
     path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def fast_rows(f: dict | None) -> list[str]:
+    if not f:
+        return []
+    return [f"| Paths (router) | {f['paths']} |",
+            f"| Overall by path | {f['overall_by_path']} |",
+            f"| Latency p50 by path (ms) | {f['latency_ms_p50_by_path']} |",
+            f"| Router errors (sent to the fast path) | {f['router_errors']} |",
+            f"| Cache hits (distinct questions; should be 0) | {f['cache_hits']} |",
+            f"| Highest cache similarity seen | {fmt(f['cache_best_similarity_max'])} |"]
 
 
 def guardrail_rows(g: dict | None) -> list[str]:
@@ -319,13 +373,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-id")
     ap.add_argument("--resume", help="an unfinished run folder to continue")
-    ap.add_argument("--slice", choices=["dev", "full"], default="dev")
+    ap.add_argument("--slice", choices=["dev", "full", "golden"], default="dev")
     ap.add_argument("--limit", type=int, default=0, help="only the first N questions (measurement/testing)")
     ap.add_argument("--k", type=int, default=10, help="documents given to the answerer")
     ap.add_argument("--results-dir", default=str(ROOT / "results"))
     ap.add_argument("--api", default="", help="Groundwork API base URL, e.g. http://backend:8000 (Day 8)")
-    ap.add_argument("--pipeline", choices=["hybrid", "agent", "guarded"], default="hybrid",
-                    help="with --api: R3, R5 or R6")
+    ap.add_argument("--pipeline", choices=["hybrid", "agent", "guarded", "fast"], default="hybrid",
+                    help="with --api: R3, R5, R6 or R7")
+    ap.add_argument("--answerer", default="", help="with --api, hybrid pipeline: another answer model (R8)")
     ap.add_argument("--per-type", type=int, default=0, help="probe: N questions of every type (fixed seed)")
     ap.add_argument("--hardware", default="", help="where the run (and, with --api, the API) runs")
     args = ap.parse_args()
@@ -354,9 +409,11 @@ def main() -> None:
             server = httpx.get(f"{api}/api/config", timeout=10).raise_for_status().json()
             if args.pipeline not in server["pipelines"]:
                 raise SystemExit(f"the API at {api} does not serve the {args.pipeline} pipeline")
+            if args.answerer and args.answerer not in server.get("r8_answerers", []):
+                raise SystemExit(f"the API at {api} does not offer the answer model {args.answerer}")
             cfg.update(retriever=f"API pipeline {args.pipeline}", api=api, pipeline=args.pipeline,
-                       answerer=server["answerer"], server=server, warmup_queries=0,
-                       k=server["pipelines"][args.pipeline].get("k", args.k))
+                       answerer=args.answerer or server["answerer"], answerer_override=args.answerer or None,
+                       server=server, warmup_queries=0, k=server["pipelines"][args.pipeline].get("k", args.k))
         run_dir.mkdir(parents=True)
         (run_dir / "config.json").write_text(json.dumps(cfg, indent=2))
         (run_dir / "config.yaml").write_text("".join(f"{k}: {json.dumps(v)}\n" for k, v in cfg.items()))
@@ -380,7 +437,7 @@ def main() -> None:
     print(f"{run_dir.name}: {len(done)} done, {len(todo)} to go", flush=True)
 
     if cfg.get("api"):  # the API is a long-running server: its caches are already warm, no warm-up questions
-        get_record = lambda q: run_one_api(cfg["api"], cfg["pipeline"], q)  # noqa: E731
+        get_record = lambda q: run_one_api(cfg["api"], cfg["pipeline"], q, cfg.get("answerer_override"))  # noqa: E731
     else:
         conn = connect()
         warm_up(lambda question: search(conn, question, k=cfg["k"]))  # untimed; see run_retrieval.warm_up

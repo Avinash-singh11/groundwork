@@ -23,6 +23,8 @@ litellm.suppress_debug_info = True
 _CONFIG = yaml.safe_load((ROOT / "configs/models.yaml").read_text())
 MODELS: dict[str, str] = _CONFIG["models"]
 RPM_LIMITS: dict[str, float] = _CONFIG.get("rpm_limits", {}) or {}
+FALLBACKS: dict[str, str] = _CONFIG.get("fallbacks", {}) or {}  # R7: model id -> backup model id
+R8_ANSWERERS: list[str] = _CONFIG.get("r8_answerers", []) or []  # R8: answer models a request may name
 _last_call: dict[str, float] = {}  # model id -> time.monotonic() of the last request slot handed out
 _pace_lock = threading.Lock()  # the API serves requests on several threads; slots must not be handed out twice
 
@@ -70,6 +72,8 @@ class LLMResult:
     # back unchanged: Gemini 3 attaches "thought signatures" to tool calls and rejects a conversation without them,
     # so a message rebuilt from name + arguments alone would fail.
     assistant_message: dict | None = None
+    # R7: set when the first model failed and this answer came from its backup (configs/models.yaml fallbacks)
+    fallback_from: str | None = None
 
 
 def parse_tool_calls(message) -> list[dict]:
@@ -91,6 +95,25 @@ def cached_tokens(usage) -> int:
     return int(getattr(details, "cached_tokens", 0) or 0)
 
 
+def list_price(resp, model_id: str) -> float | None:
+    """List-price cost of one call from LiteLLM's price table. LiteLLM guesses the provider from the model name the
+    response carries; Groq answers "openai/gpt-oss-20b", so it looks up an OpenAI model that has no price (the R6
+    "answer cost n/a"). Then the price is read under our own model id ("groq/openai/gpt-oss-20b") instead.
+    None = the model is not in the table at all."""
+    try:
+        return litellm.completion_cost(resp)
+    except Exception:
+        pass
+    info = litellm.model_cost.get(model_id)
+    usage = getattr(resp, "usage", None)
+    if not info or usage is None or info.get("input_cost_per_token") is None:
+        return None
+    cached = cached_tokens(usage)
+    cached_price = info.get("cache_read_input_token_cost") or info["input_cost_per_token"]
+    return ((usage.prompt_tokens - cached) * info["input_cost_per_token"] + cached * cached_price
+            + usage.completion_tokens * (info.get("output_cost_per_token") or 0.0))
+
+
 def resolve(model: str) -> str:
     """A role name ("judge") or a full model id ("groq/openai/gpt-oss-120b")."""
     return MODELS.get(model, model)
@@ -110,10 +133,7 @@ def complete(model: str, messages: list[dict], *, max_retries: int = 6, **kwargs
             time.sleep(min(60, 2 ** (attempt + 1)))
             continue
         latency = time.perf_counter() - t0
-        try:
-            cost = litellm.completion_cost(resp)
-        except Exception:  # model missing from LiteLLM's price table
-            cost = None
+        cost = list_price(resp, model_id)
         calls = parse_tool_calls(resp.choices[0].message)
         return LLMResult(
             text=(resp.choices[0].message.content or "").strip(),
@@ -137,19 +157,34 @@ class Stream:
     .ttft_s = seconds from sending the request to the first text piece (time to first token, TTFT),
     .first_token_at = wall-clock time of that piece (Langfuse uses it to show TTFT on the generation).
     Retries happen only before the first piece arrives: after that, a retry would repeat text the user already saw.
+    R7: fallback=True -> when every retry failed before any text, the call is made once more on the backup model
+    from configs/models.yaml (`fallbacks`); .result.fallback_from then names the model that failed.
     """
 
-    def __init__(self, model: str, messages: list[dict], *, max_retries: int = 2, **kwargs) -> None:
+    def __init__(self, model: str, messages: list[dict], *, max_retries: int = 2, fallback: bool = False,
+                 **kwargs) -> None:
         self.model_id = resolve(model)
         self.messages = messages
         self.max_retries = max_retries
+        self.fallback = FALLBACKS.get(self.model_id) if fallback else None
         self.kwargs = kwargs
         self.result: LLMResult | None = None
         self.ttft_s: float | None = None
         self.first_token_at: datetime | None = None
 
     def __iter__(self) -> Iterator[str]:
-        for attempt in range(self.max_retries + 1):
+        try:
+            yield from self._attempts()
+        except RETRYABLE:
+            if not self.fallback or self.ttft_s is not None:
+                raise
+            failed, self.model_id, self.fallback = self.model_id, self.fallback, None
+            yield from self._attempts(max_retries=0)
+            self.result.fallback_from = failed
+
+    def _attempts(self, max_retries: int | None = None) -> Iterator[str]:
+        max_retries = self.max_retries if max_retries is None else max_retries
+        for attempt in range(max_retries + 1):
             _pace(self.model_id)
             t0 = time.perf_counter()
             chunks = []
@@ -166,16 +201,13 @@ class Stream:
                             self.first_token_at = datetime.now(timezone.utc)
                         yield piece
             except RETRYABLE:
-                if attempt == self.max_retries or self.ttft_s is not None:
+                if attempt == max_retries or self.ttft_s is not None:
                     raise
                 time.sleep(min(60, 2 ** (attempt + 1)))
                 continue
             latency = time.perf_counter() - t0
             full = litellm.stream_chunk_builder(chunks, messages=self.messages)  # one response, as if not streamed
-            try:
-                cost = litellm.completion_cost(full)
-            except Exception:  # model missing from LiteLLM's price table
-                cost = None
+            cost = list_price(full, self.model_id)
             self.result = LLMResult(
                 text=(full.choices[0].message.content or "").strip(),
                 model=self.model_id,

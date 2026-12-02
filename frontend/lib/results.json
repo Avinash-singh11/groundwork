@@ -1,0 +1,240 @@
+{
+ "served": "R3",
+ "ladder": [
+  {
+   "rung": "R0",
+   "change": "Keyword search (BM25) baseline",
+   "served": false,
+   "answers": {
+    "folder": "R0-bm25__20261123-074058",
+    "slice": "dev",
+    "n": 100,
+    "answerer": "gemini/gemini-3.5-flash-lite",
+    "pipeline": "local",
+    "overall": 0.5798313492063493,
+    "correctness": 0.66,
+    "completeness": 0.6322306431491215,
+    "p50_ms": 5151.1,
+    "p95_ms": 10302.355,
+    "ttft_p50_ms": null,
+    "cost_per_question": 0.005389074000000001,
+    "llm_calls": null,
+    "hardware": "laptop (AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD)",
+    "judge": "cerebras/gpt-oss-120b",
+    "by_type": {
+     "basic": 0.6824,
+     "completeness": 0.25,
+     "conflicting_info": 0.7357,
+     "constrained": 0.4583,
+     "high_level": 0.0,
+     "info_not_found": 1.0,
+     "intra_document_reasoning": 0.9583,
+     "miscellaneous": 0.6875,
+     "project_related": 0.4571,
+     "semantic": 0.3733
+    },
+    "fast": null,
+    "fallbacks": null
+   },
+   "retrieval": {
+    "folder": "R0-bm25-retrieval__20261122-015512",
+    "recall_at_10": 0.6561761229314421,
+    "p50_ms": 1812.975,
+    "p95_ms": 3901.316499999999,
+    "hardware": "laptop CPU (AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD)"
+   }
+  },
+  {
+   "rung": "R1",
+   "change": "Vector search only",
+   "served": false,
+   "answers": null,
+   "retrieval": {
+    "folder": "R1-vector-fixed-efc200-retrieval__20261125-070817",
+    "recall_at_10": 0.41282505910165485,
+    "p50_ms": 109.52000000000001,
+    "p95_ms": 158.6695,
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)"
+   }
+  },
+  {
+   "rung": "R2",
+   "change": "Source-aware chunking",
+   "served": false,
+   "answers": null,
+   "retrieval": {
+    "folder": "R2-vector-source-retrieval__20261128-062653",
+    "recall_at_10": 0.41282505910165485,
+    "p50_ms": 65.295,
+    "p95_ms": 94.77799999999999,
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)"
+   }
+  },
+  {
+   "rung": "R3",
+   "change": "Hybrid search + RRF fusion",
+   "served": true,
+   "answers": {
+    "folder": "R3-hybrid-fixed__20261201-105300",
+    "slice": "dev",
+    "n": 100,
+    "answerer": "gemini/gemini-3.5-flash-lite",
+    "pipeline": "hybrid",
+    "overall": 0.6066527777777778,
+    "correctness": 0.7,
+    "completeness": 0.650230397621702,
+    "p50_ms": 1772.0,
+    "p95_ms": 4607.509999999999,
+    "ttft_p50_ms": 1375.3,
+    "cost_per_question": 0.005706968999999999,
+    "llm_calls": 1.0,
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+    "judge": "cerebras/gpt-oss-120b",
+    "by_type": {
+     "basic": 0.7943,
+     "completeness": 0.25,
+     "conflicting_info": 0.7714,
+     "constrained": 0.8068,
+     "high_level": 0.0,
+     "info_not_found": 1.0,
+     "intra_document_reasoning": 0.8333,
+     "miscellaneous": 0.5625,
+     "project_related": 0.4299,
+     "semantic": 0.3033
+    },
+    "fast": null,
+    "fallbacks": null
+   },
+   "retrieval": {
+    "folder": "R3-hybrid-fixed-retrieval__20261125-093617",
+    "recall_at_10": 0.6696217494089834,
+    "p50_ms": 126.94,
+    "p95_ms": 195.022,
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)"
+   }
+  },
+  {
+   "rung": "R4",
+   "change": "Reranker (bge-reranker-v2-m3)",
+   "served": false,
+   "answers": null,
+   "retrieval": {
+    "folder": "R4-rerank-bge-reranker-v2-m3-int8-c50-retrieval__20261129-082233",
+    "recall_at_10": 0.7167553191489362,
+    "p50_ms": 44156.130000000005,
+    "p95_ms": 44621.317,
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)"
+   }
+  },
+  {
+   "rung": "R5",
+   "change": "LangGraph agent + MCP tools",
+   "served": false,
+   "answers": {
+    "folder": "R5-agent__20261201-150851",
+    "slice": "dev",
+    "n": 100,
+    "answerer": "gemini/gemini-3.5-flash-lite",
+    "pipeline": "agent",
+    "overall": 0.5436392339544514,
+    "correctness": 0.67,
+    "completeness": 0.5827161570313745,
+    "p50_ms": 11289.150000000001,
+    "p95_ms": 14235.409999999998,
+    "ttft_p50_ms": 10972.25,
+    "cost_per_question": 0.006520701,
+    "llm_calls": 2.66,
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+    "judge": "cerebras/gpt-oss-120b",
+    "by_type": {
+     "basic": 0.6638,
+     "completeness": 0.327,
+     "conflicting_info": 0.5393,
+     "constrained": 0.8473,
+     "high_level": 0.0,
+     "info_not_found": 1.0,
+     "intra_document_reasoning": 0.75,
+     "miscellaneous": 0.9375,
+     "project_related": 0.5769,
+     "semantic": 0.1687
+    },
+    "fast": null,
+    "fallbacks": null
+   },
+   "retrieval": null
+  },
+  {
+   "rung": "R6",
+   "change": "Guardrails: quote check, verifier, refuse",
+   "served": false,
+   "answers": {
+    "folder": "R6-guardrails__20261202-080143",
+    "slice": "dev",
+    "n": 100,
+    "answerer": "gemini/gemini-3.5-flash-lite",
+    "pipeline": "guarded",
+    "overall": 0.5565942028985507,
+    "correctness": 0.66,
+    "completeness": 0.6142961259754738,
+    "p50_ms": 3703.9,
+    "p95_ms": 18404.44,
+    "ttft_p50_ms": 1235.25,
+    "cost_per_question": null,
+    "llm_calls": 2.78,
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+    "judge": "cerebras/gpt-oss-120b",
+    "by_type": {
+     "basic": 0.731,
+     "completeness": 0.2482,
+     "conflicting_info": 0.7607,
+     "constrained": 0.8253,
+     "high_level": 0.0,
+     "info_not_found": 1.0,
+     "intra_document_reasoning": 0.8333,
+     "miscellaneous": 0.4375,
+     "project_related": 0.3257,
+     "semantic": 0.2427
+    },
+    "fast": null,
+    "fallbacks": null
+   },
+   "retrieval": null
+  }
+ ],
+ "models": [
+  {
+   "folder": "R3-hybrid-fixed__20261201-105300",
+   "slice": "dev",
+   "n": 100,
+   "answerer": "gemini/gemini-3.5-flash-lite",
+   "pipeline": "hybrid",
+   "overall": 0.6066527777777778,
+   "correctness": 0.7,
+   "completeness": 0.650230397621702,
+   "p50_ms": 1772.0,
+   "p95_ms": 4607.509999999999,
+   "ttft_p50_ms": 1375.3,
+   "cost_per_question": 0.005706968999999999,
+   "llm_calls": 1.0,
+   "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+   "judge": "cerebras/gpt-oss-120b",
+   "by_type": {
+    "basic": 0.7943,
+    "completeness": 0.25,
+    "conflicting_info": 0.7714,
+    "constrained": 0.8068,
+    "high_level": 0.0,
+    "info_not_found": 1.0,
+    "intra_document_reasoning": 0.8333,
+    "miscellaneous": 0.5625,
+    "project_related": 0.4299,
+    "semantic": 0.3033
+   },
+   "fast": null,
+   "fallbacks": null,
+   "label": "gemini/gemini-3.5-flash-lite"
+  }
+ ],
+ "golden": [],
+ "cache": {}
+}

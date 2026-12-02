@@ -1,5 +1,5 @@
 import { SSEParser } from "./sse";
-import type { Done, Source } from "./types";
+import type { Done, Source, TraceStep } from "./types";
 
 // Empty in dev: the browser calls /api/* on the Next.js server, which forwards it (next.config.ts).
 // Day 7 (Vercel): the public HTTPS API.
@@ -13,7 +13,7 @@ export interface AskHandlers {
   // R6 guarded pipeline only: the evidence check started; the streamed answer failed it and is withdrawn.
   onChecking?: () => void;
   onRetract?: () => void;
-  onError: (message: string, traceUrl: string | null) => void;
+  onError: (message: string, traceUrl: string | null, steps?: TraceStep[]) => void;
 }
 
 /** A failure before or outside the stream (network, HTTP status, stream cut). The message is shown to the user. */
@@ -64,7 +64,7 @@ export async function ask(
         handlers.onDone(data as Done);
       } else if (ev.event === "error") {
         finished = true;
-        handlers.onError(data.message, data.trace_url ?? null);
+        handlers.onError(data.message, data.trace_url ?? null, data.steps);
       }
     }
   }

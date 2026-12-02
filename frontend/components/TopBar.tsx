@@ -21,6 +21,9 @@ export function TopBar({ health, dark, onToggleTheme, onNewChat }: Props) {
       <span className="hidden text-[13px] text-muted sm:inline">Knowledge search</span>
 
       <div className="ml-auto flex items-center gap-3">
+        <a href="/results" className="text-[12.5px] font-medium text-muted hover:text-fg">
+          Results
+        </a>
         <span className="hidden font-mono text-[11px] text-faint md:inline">{fmtInt(INDEX_TOTAL)} documents</span>
         {onNewChat ? (
           <button

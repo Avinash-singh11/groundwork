@@ -30,7 +30,10 @@ Day 9 (R6): pipeline "guarded" = the R3 hybrid search + the guardrails (groundwo
 for an EVIDENCE block of exact quotes; each quote is checked word for word in its document (code), each sentence is
 checked against the verified quotes by the support judge (role "verifier"); a failure is retried once with feedback;
 still failing: only supported sentences are kept, or the answer is refused when none are left.
-The semantic cache (R7) is a later rung and is not here yet.
+Day 10: `done` (and `error`) carry `steps`, every traced step with its start and duration, for the UI's trace panel.
+Day 11 (R7): pipeline "fast" = semantic cache (Redis) -> router (small model) -> fast path (the R3 search with BM25 and
+vector search in parallel, one answer call with a backup model) or the R5b agent. `done` adds `route` and `cache`.
+Day 12 (R8): field "answerer" (hybrid pipeline only) names another answer model from configs/models.yaml r8_answerers.
 
 Run on the VM (inside infra/): docker compose up -d --build backend
 Tests on the laptop (fake search and model, no database): python -I -m pytest backend/tests
@@ -54,14 +57,16 @@ from groundwork.api.ratelimit import RateLimiter
 from groundwork.guardrails import quotes as gq
 from groundwork.guardrails import verify as gv
 from groundwork.llm.answer import GUARDED_SYSTEM_PROMPT, SYSTEM_PROMPT, build_messages, cited_ids
-from groundwork.observability.tracing import make_client, step
+from groundwork.observability.tracing import Timeline, make_client, step
 
 K = 10  # documents given to the answer model (same as the R0 answer run)
 STRATEGY = "fixed"  # decision 2026-11-28: fixed chunks for all later rungs
 ANSWERER = "answerer"  # role in configs/models.yaml
 PROVIDER = "Google AI Studio, free tier"  # written next to every latency number
-PIPELINES = ("hybrid", "guarded", "agent")
+PROVIDERS = {"gemini": "Google AI Studio, free tier", "cerebras": "Cerebras, trial", "groq": "Groq, free tier"}
+PIPELINES = ("hybrid", "guarded", "agent", "fast")
 MAX_ATTEMPTS = 2  # guarded: the first answer + one retry with feedback
+ROUTER_DEADLINE_S = 2.5  # R7: a router slower than this sends the question down the fast path
 
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
@@ -77,7 +82,9 @@ class AskRequest(BaseModel):
     # Whitespace is stripped first, so "   " counts as empty.
     question: Question
     history: Annotated[list[Turn], Field(max_length=10)] = []  # oldest first; the agent reads the last 3
-    pipeline: Literal["hybrid", "guarded", "agent"] | None = None  # None = the server's PIPELINE setting
+    pipeline: Literal["hybrid", "guarded", "agent", "fast"] | None = None  # None = the server's PIPELINE setting
+    # R8: another answer model for the hybrid pipeline, by full id; must be in configs/models.yaml r8_answerers
+    answerer: Annotated[str, StringConstraints(max_length=100)] | None = None
 
 
 @dataclass
@@ -98,6 +105,14 @@ class Services:
     # Day 9 (R6): the support judge, messages -> LLMResult (role "verifier"); None = no guarded pipeline here.
     verify: Callable[[list[dict]], Any] | None = None
     guarded_config: dict = field(default_factory=dict)
+    # R8: (messages, model id, use the backup model) -> a streamed call on that model; None = only `stream`.
+    stream_model: Callable[[list[dict], str, bool], Any] | None = None
+    # R7 ("fast"): question -> normalised query vector; the semantic cache; question -> router.Route.
+    # retrieve then also accepts qvec= (reuse the vector) and parallel=True (BM25 next to the vector search).
+    embed: Callable[[str], Any] | None = None
+    cache: Any = None
+    route: Callable[[str], Any] | None = None
+    fast_config: dict = field(default_factory=dict)
 
 
 def build_services() -> Services:
@@ -119,26 +134,61 @@ def build_services() -> Services:
         kwargs={"host": os.environ.get("POSTGRES_HOST", "127.0.0.1"), "port": int(os.environ.get("POSTGRES_PORT", "5432")),
                 "user": os.environ.get("POSTGRES_USER", "groundwork"), "dbname": os.environ.get("POSTGRES_DB", "groundwork"),
                 "password": pw, "autocommit": True},
-        configure=register_vector, min_size=1, max_size=4, open=True)
+        configure=register_vector, min_size=1, max_size=6, open=True)  # R7: a fast-path question holds 2 at once
     enc = vector.Encoder()
     # ef_search 250 = what vector.search picks for depth 50 x 5 chunks per doc; the same as the official R3 run.
     config = {"retriever": f"hybrid-{STRATEGY}", "k": K, "depth_per_list": hybrid.DEPTH, "rrf_k": hybrid.RRF_K,
               "ef_search": 250, "reranker": None, "embedding_model": vector.MODEL_REPO}
 
-    def retrieve(question: str, parent: Any) -> tuple[list[dict], list[dict]]:
+    def search_bm25(conn: Any, question: str, parent: Any) -> list[dict]:
+        with step(parent, "search-bm25", "retriever", input=question) as obs:
+            kw = bm25_pg.search(conn, question, k=hybrid.DEPTH)
+            obs.update(output=[{"rank": i, "doc_id": h["doc_id"], "title": h["title"]} for i, h in enumerate(kw, 1)],
+                       metadata={"index": "docs BM25 (pg_search)", "depth": hybrid.DEPTH})
+        return kw
+
+    def search_vector(conn: Any, question: str, qvec: Any, parent: Any) -> list[dict]:
+        with step(parent, "search-vector", "retriever", input=question) as obs:
+            vec = vector.search(conn, enc, question, k=hybrid.DEPTH, strategy=STRATEGY, ef_search=250, qvec=qvec)
+            obs.update(output=[{"rank": i, "doc_id": h["doc_id"], "title": h["title"]} for i, h in enumerate(vec, 1)],
+                       metadata={"index": f"chunks_{STRATEGY} HNSW (pgvector)", "depth": hybrid.DEPTH,
+                                 "ef_search": 250})
+        return vec
+
+    def embed_step(question: str, parent: Any) -> Any:
+        with step(parent, "embed-query", "embedding", input=question, model="bge-small-en-v1.5") as obs:
+            qvec = enc.encode_query(question)
+            obs.update(output={"dimensions": int(qvec.shape[0])})
+        return qvec
+
+    def retrieve(question: str, parent: Any, qvec: Any = None, parallel: bool = False) -> tuple[list[dict], list[dict]]:
+        """R3: embed, BM25, vector search, one after another on one connection. R7 (parallel=True): BM25 runs on a
+        second pooled connection in a worker thread while this thread embeds (unless qvec is given) and runs the
+        vector search; the two lists meet at the RRF fusion, so the results are the same as R3's."""
+        if parallel:
+            box: dict = {}
+
+            def bm25_thread() -> None:
+                try:
+                    with pool.connection() as conn2:
+                        box["kw"] = search_bm25(conn2, question, parent)
+                except Exception as e:  # raised again below, in the request's thread
+                    box["error"] = e
+
+            t = threading.Thread(target=bm25_thread, name="bm25", daemon=True)
+            t.start()
+            with pool.connection() as conn:
+                qvec = qvec if qvec is not None else embed_step(question, parent)
+                vec = search_vector(conn, question, qvec, parent)
+            t.join()
+            if "error" in box:
+                raise box["error"]
+            kw = box["kw"]
         with pool.connection() as conn:  # held only for retrieval, released before the model call
-            with step(parent, "embed-query", "embedding", input=question, model="bge-small-en-v1.5") as obs:
-                qvec = enc.encode_query(question)
-                obs.update(output={"dimensions": int(qvec.shape[0])})
-            with step(parent, "search-bm25", "retriever", input=question) as obs:
-                kw = bm25_pg.search(conn, question, k=hybrid.DEPTH)
-                obs.update(output=[{"rank": i, "doc_id": h["doc_id"], "title": h["title"]} for i, h in enumerate(kw, 1)],
-                           metadata={"index": "docs BM25 (pg_search)", "depth": hybrid.DEPTH})
-            with step(parent, "search-vector", "retriever", input=question) as obs:
-                vec = vector.search(conn, enc, question, k=hybrid.DEPTH, strategy=STRATEGY, ef_search=250, qvec=qvec)
-                obs.update(output=[{"rank": i, "doc_id": h["doc_id"], "title": h["title"]} for i, h in enumerate(vec, 1)],
-                           metadata={"index": f"chunks_{STRATEGY} HNSW (pgvector)", "depth": hybrid.DEPTH,
-                                     "ef_search": 250})
+            if not parallel:
+                qvec = qvec if qvec is not None else embed_step(question, parent)
+                kw = search_bm25(conn, question, parent)
+                vec = search_vector(conn, question, qvec, parent)
             with step(parent, "fuse-rrf", "span", input={"bm25_hits": len(kw), "vector_hits": len(vec)}) as obs:
                 hits = hybrid.fuse(kw, vec, K, hybrid.RRF_K)
                 obs.update(output=hits, metadata={"rrf_k": hybrid.RRF_K, "k": K})
@@ -192,32 +242,75 @@ def build_services() -> Services:
                       "quote_match": "exact after case/space/punctuation normalising",
                       "on_final_failure": "keep supported sentences; none left -> refuse"}
 
+    # R7: the semantic cache lives in Redis (compose service `redis`); without REDIS_URL the fast pipeline runs
+    # uncached. A Redis that can't be reached at startup stops the server, like a wrong Langfuse key.
+    from groundwork.cache import semantic
+    from groundwork.llm import router
+
+    cache = None
+    redis_url = os.environ.get("REDIS_URL", "").strip()  # compose: redis://redis:6379/0
+    if redis_url:
+        import redis
+
+        r = redis.Redis.from_url(redis_url, socket_timeout=2, socket_connect_timeout=2)
+        r.ping()
+        cache = semantic.SemanticCache(r)
+    fast_config = {**config, "pipeline": "fast", "parallel_search": "BM25 on a 2nd connection next to embed+vector",
+                   "cache": ({"store": "redis", "threshold": cache.threshold, "max_entries": cache.max_entries,
+                              "ttl_s": cache.ttl_s, "embedding": vector.MODEL_REPO} if cache else None),
+                   "router": router.model(), "paths": {"fast": "R3 search + R0 prompt, answerer backup "
+                                                               f"{gateway.FALLBACKS.get(gateway.resolve(ANSWERER))}",
+                                                       "agent": "R5b agent" if agent else None}}
+
     default = os.environ.get("PIPELINE", "hybrid").strip() or "hybrid"
     if default not in PIPELINES or (default == "agent" and agent is None):
-        raise SystemExit(f"PIPELINE={default!r} is not usable (choose hybrid, guarded or agent; agent needs MCP_URL)")
+        raise SystemExit(f"PIPELINE={default!r} is not usable (choose hybrid, guarded, agent or fast; agent needs "
+                         "MCP_URL)")
     return Services(langfuse=lf, retrieve=retrieve, stream=lambda msgs: gateway.Stream(ANSWERER, msgs),
                     trace_url=lambda tid: lf.get_trace_url(trace_id=tid), health=health, config=config, close=close,
                     agent=agent, agent_config=agent_config, default_pipeline=default, verify=verify,
-                    guarded_config=guarded_config)
+                    guarded_config=guarded_config,
+                    stream_model=lambda msgs, model, fallback: gateway.Stream(model, msgs, fallback=fallback),
+                    embed=enc.encode_query, cache=cache, route=router.route, fast_config=fast_config)
 
 
 def ms(seconds: float) -> float:
     return round(seconds * 1000, 1)
 
 
+def provider_of(model_id: str) -> str:
+    return PROVIDERS.get(model_id.split("/", 1)[0], model_id.split("/", 1)[0])
+
+
 def answer_events(svc: Services, question: str, history: list[dict] | None = None,
-                  pipeline: str | None = None) -> Iterator[ServerSentEvent]:
-    """One question -> the SSE events, with one Langfuse trace around the whole request."""
+                  pipeline: str | None = None, answerer: str | None = None) -> Iterator[ServerSentEvent]:
+    """One question -> the SSE events, with one Langfuse trace around the whole request.
+    Day 10: every step is also recorded in a Timeline; `done` and `error` carry it as `steps` (the trace panel)."""
     t0 = time.perf_counter()
     pipeline = pipeline or svc.default_pipeline
     history = history or []
-    config = {"agent": svc.agent_config, "guarded": svc.guarded_config}.get(pipeline, svc.config)
+    config = {"agent": svc.agent_config, "guarded": svc.guarded_config, "fast": svc.fast_config}.get(pipeline,
+                                                                                                    svc.config)
+    answerer_id = answerer or gateway.resolve(ANSWERER)
+    timeline = Timeline(t0)
     # Trace input = the question only (earlier turns would make traces unreadable); their count goes in metadata.
-    root = svc.langfuse.start_observation(
+    root = timeline.wrap(svc.langfuse.start_observation(
         name="answer-question", as_type="span", input=question,
         metadata={**config, "pipeline": pipeline, "history_turns": len(history),
-                  "answerer": gateway.resolve(ANSWERER), "provider": PROVIDER,
-                  "commit": os.environ.get("GIT_COMMIT", "unknown")})
+                  "answerer": answerer_id, "provider": provider_of(answerer_id),
+                  "commit": os.environ.get("GIT_COMMIT", "unknown")}))
+    events = pipeline_events(svc, root, question, history, pipeline, answerer, t0)
+    try:
+        for event in events:
+            if event.event in ("done", "error"):
+                event = ServerSentEvent(event=event.event, data={**event.data, "steps": timeline.export()})
+            yield event
+    finally:
+        events.close()  # a client that left mid-answer: the pipeline's GeneratorExit handling runs now, not at GC
+
+
+def pipeline_events(svc: Services, root: Any, question: str, history: list[dict], pipeline: str,
+                    answerer: str | None, t0: float) -> Iterator[ServerSentEvent]:
     # Day 7: the UI's "View trace" link must open for anyone, not only the Langfuse project owner. A public trace is
     # readable by whoever has its link (the id is random, so it can't be guessed). Contents: the visitor's question,
     # the public benchmark documents, the answer and timings; no keys or personal data of ours.
@@ -232,8 +325,10 @@ def answer_events(svc: Services, question: str, history: list[dict] | None = Non
             yield from agent_answer_events(svc, root, question, history, t0, trace_url)
         elif pipeline == "guarded":
             yield from guarded_answer_events(svc, root, question, t0, trace_url)
+        elif pipeline == "fast":
+            yield from fast_answer_events(svc, root, question, history, t0, trace_url)
         else:
-            yield from hybrid_answer_events(svc, root, question, t0, trace_url)
+            yield from hybrid_answer_events(svc, root, question, t0, trace_url, answerer)
     except GeneratorExit:  # the client closed the connection mid-answer
         root.update(level="WARNING", status_message="client disconnected before the answer finished")
         raise
@@ -257,14 +352,14 @@ def retrieve_events(svc: Services, root: Any, question: str, t0: float):
 
 
 def stream_answer(svc: Services, root: Any, messages: list[dict], t0: float, name: str, prompt_label: str,
-                  system_prompt: str):
+                  system_prompt: str, call: Any = None):
     """One streamed answer call as a traced generation; yields `token` events.
-    Returns (LLMResult, first-token seconds since t0)."""
-    call = svc.stream(messages)
+    Returns (LLMResult, first-token seconds since t0). call = a prepared stream (R7 backup model, R8 other model)."""
+    call = call if call is not None else svc.stream(messages)
     model_name = call.model_id.split("/", 1)[-1]  # "gemini/gemini-3.5-flash-lite" -> model name Langfuse shows
     with step(root, name, "generation", input=messages, model=model_name,
-              metadata={"provider": PROVIDER, "litellm_model": call.model_id, "prompt": prompt_label,
-                        "system_prompt_chars": len(system_prompt)}) as gen:
+              metadata={"provider": provider_of(call.model_id), "litellm_model": call.model_id,
+                        "prompt": prompt_label, "system_prompt_chars": len(system_prompt)}) as gen:
         first_s = None
         parts: list[str] = []
         pieces = iter(call)
@@ -281,9 +376,14 @@ def stream_answer(svc: Services, root: Any, messages: list[dict], t0: float, nam
         finally:
             pieces.close()  # stop reading the model's stream
         res = call.result
+        fell_back = getattr(res, "fallback_from", None)
         gen.update(output=res.text, completion_start_time=call.first_token_at, usage_details=usage(res),
                    cost_details={"total": res.cost_usd} if res.cost_usd is not None else None,
-                   metadata={"retries": res.retries, "model_ttft_ms": ms(call.ttft_s or 0)})
+                   metadata={"retries": res.retries, "model_ttft_ms": ms(call.ttft_s or 0),
+                             **({"fallback_from": fell_back, "answered_by": res.model} if fell_back else {})},
+                   **({"model": res.model.split("/", 1)[-1], "level": "WARNING",
+                       "status_message": f"{fell_back} failed; answered by the backup model {res.model}"}
+                      if fell_back else {}))
     return res, first_s
 
 
@@ -294,23 +394,180 @@ def usage(res: Any) -> dict:
 
 
 def hybrid_answer_events(svc: Services, root: Any, question: str, t0: float,
-                         trace_url: str | None) -> Iterator[ServerSentEvent]:
-    """R3 (the live configuration): one hybrid search, then one streamed answer."""
+                         trace_url: str | None, answerer: str | None = None) -> Iterator[ServerSentEvent]:
+    """R3 (the live configuration): one hybrid search, then one streamed answer.
+    R8: answerer = another model id for the answer call (same search, same prompt), no backup model."""
     hits, docs, retrieve_s = yield from retrieve_events(svc, root, question, t0)
     messages = build_messages(question, docs)
+    call = svc.stream_model(messages, answerer, False) if answerer else None
     res, first_s = yield from stream_answer(svc, root, messages, t0, "generate-answer",
-                                            "answer.py SYSTEM_PROMPT (R0, no guardrails)", SYSTEM_PROMPT)
+                                            "answer.py SYSTEM_PROMPT (R0, no guardrails)", SYSTEM_PROMPT, call)
     cited = cited_ids(res.text, docs)
     total_s = time.perf_counter() - t0
     timings = {"retrieve_ms": ms(retrieve_s), "ttft_ms": ms(first_s) if first_s is not None else None,
                "total_ms": ms(total_s)}
     root.update(output={"answer": res.text, "document_ids": cited}, metadata={"timings": timings})
     yield ServerSentEvent(event="done", data={
-        "document_ids": cited, "timings": timings, "provider": PROVIDER,
-        "llm": {"model": res.model, "calls": 1, "input_tokens": res.input_tokens,
-                "cached_input_tokens": res.cached_input_tokens, "output_tokens": res.output_tokens,
-                "cost_usd": res.cost_usd, "retries": res.retries},
-        "trace_url": trace_url})
+        "document_ids": cited, "timings": timings, "provider": provider_of(res.model),
+        "llm": llm_record(res), "trace_url": trace_url})
+
+
+def llm_record(res: Any) -> dict:
+    """The `done.llm` fields for one answer call."""
+    return {"model": res.model, "calls": 1, "input_tokens": res.input_tokens,
+            "cached_input_tokens": res.cached_input_tokens, "output_tokens": res.output_tokens,
+            "cost_usd": res.cost_usd, "retries": res.retries,
+            **({"fallback_from": res.fallback_from} if getattr(res, "fallback_from", None) else {})}
+
+
+def fast_answer_events(svc: Services, root: Any, question: str, history: list[dict], t0: float,
+                       trace_url: str | None) -> Iterator[ServerSentEvent]:
+    """R7: the semantic cache, then the router, then the fast path (R3 search with BM25 in parallel, one answer call
+    with a backup model) or the R5b agent. A new answer is stored in the cache for the next similar question.
+
+    Follow-up questions (history) skip the cache: the same words can mean something else in another conversation."""
+    import numpy as np
+
+    from groundwork.cache import semantic
+
+    with step(root, "embed-query", "embedding", input=question, model="bge-small-en-v1.5") as obs:
+        qvec = np.asarray(svc.embed(question), dtype=np.float32)
+        obs.update(output={"dimensions": int(qvec.shape[0])})
+    ns = semantic.namespace(os.environ.get("GIT_COMMIT", "unknown"), "fast", gateway.resolve(ANSWERER))
+    cache_rec: dict = {"enabled": svc.cache is not None and not history, "hit": False}
+    if cache_rec["enabled"]:
+        with step(root, "cache-lookup", "span", input=question,
+                  metadata={"threshold": svc.cache.threshold}) as obs:
+            try:
+                hit, best = svc.cache.lookup(ns, qvec, question)
+            except Exception as e:  # a cache outage must never fail the answer
+                hit, best = None, None
+                cache_rec["error"] = f"{type(e).__name__}"
+                obs.update(level="WARNING", status_message=f"cache unavailable ({type(e).__name__})")
+            cache_rec["best_similarity"] = round(best, 4) if best is not None else None
+            obs.update(output={"hit": hit is not None, "best_similarity": cache_rec["best_similarity"],
+                               **({"cached_question": hit.question} if hit else {})})
+        if hit:
+            yield from replay_cached(root, hit, t0, trace_url, cache_rec)
+            return
+
+    # Parallel nodes: the router call (~0.5-1.7 s on Groq, measured on the VM 2026-12-02) runs in a worker thread
+    # while this thread runs the fast path's search (~0.25 s). If the router picks the agent, that search is
+    # thrown away; if the router is slower than ROUTER_DEADLINE_S, the question takes the fast path.
+    from groundwork.llm.router import Route
+
+    route_obs = root.start_observation(name="route-question", as_type="generation", input=question,
+                                       model=svc.fast_config.get("router", "").split("/", 1)[-1])
+    box: dict = {}
+
+    def run_router() -> None:
+        try:
+            box["route"] = svc.route(question)
+        except Exception as e:  # router.route already turns call failures into the fast path; this is a backstop
+            box["route"] = Route("fast", "router failed: fast path by default", None, type(e).__name__)
+
+    router_started = time.perf_counter()
+    router_thread = threading.Thread(target=run_router, name="router", daemon=True)
+    router_thread.start()
+    try:
+        with step(root, "retrieve-documents", "retriever", input=question,
+                  metadata={**svc.config, "parallel": True, "speculative": "runs while the router decides"}) as obs:
+            hits, docs = svc.retrieve(question, obs, qvec=qvec, parallel=True)
+            obs.update(output=[{"doc_id": h["doc_id"], "title": h["title"]} for h in hits])
+        retrieve_s = time.perf_counter() - t0
+    finally:
+        router_thread.join(max(0.0, ROUTER_DEADLINE_S - (time.perf_counter() - router_started)))
+        r = box.get("route") or Route("fast", f"router slower than {ROUTER_DEADLINE_S} s: fast path", None, "timeout")
+        if r.path == "agent" and svc.agent is None:
+            r.path, r.reason = "fast", "agent not enabled on this server: fast path"
+        route_obs.update(output={"path": r.path, "reason": r.reason},
+                         **({"usage_details": usage(r.llm),
+                             "cost_details": {"total": r.llm.cost_usd} if r.llm.cost_usd is not None else None}
+                            if r.llm else {}),
+                         **({"level": "WARNING", "status_message": r.reason, "metadata": {"router_error": r.error}}
+                            if r.error else {}))
+        route_obs.end()
+    route_rec = {"path": r.path, "reason": r.reason, "model": svc.fast_config.get("router"), "error": r.error,
+                 "tokens": (r.llm.input_tokens + r.llm.output_tokens) if r.llm else 0,
+                 "cost_usd": r.llm.cost_usd if r.llm else None}
+
+    sources: list[dict] = []
+    answer_parts: list[str] = []
+    done: dict = {}
+    if r.path == "agent":
+        agent_events = agent_answer_events(svc, root, question, history, t0, trace_url)
+        try:
+            for ev in agent_events:
+                if ev.event == "sources":
+                    sources = ev.data["documents"]
+                elif ev.event == "token":
+                    answer_parts.append(ev.data["text"])
+                if ev.event == "done":
+                    done = dict(ev.data)
+                else:
+                    yield ev
+        finally:
+            agent_events.close()  # client gone: the agent's own cancel handling runs now
+        answer_text = "".join(answer_parts)
+    else:
+        sources = hits
+        yield ServerSentEvent(event="sources", data={"documents": hits, "retrieve_ms": ms(retrieve_s)})
+        messages = build_messages(question, docs)
+        call = svc.stream_model(messages, gateway.resolve(ANSWERER), True) if svc.stream_model else None
+        res, first_s = yield from stream_answer(svc, root, messages, t0, "generate-answer",
+                                                "answer.py SYSTEM_PROMPT (R0, no guardrails)", SYSTEM_PROMPT, call)
+        answer_text = res.text
+        cited = cited_ids(res.text, docs)
+        timings = {"retrieve_ms": ms(retrieve_s), "ttft_ms": ms(first_s) if first_s is not None else None,
+                   "total_ms": ms(time.perf_counter() - t0)}
+        llm = llm_record(res)
+        if r.llm:  # the router's call counts too: tokens and list-price cost per question
+            llm = {**llm, "calls": llm["calls"] + 1, "input_tokens": llm["input_tokens"] + r.llm.input_tokens,
+                   "output_tokens": llm["output_tokens"] + r.llm.output_tokens,
+                   "cost_usd": (None if llm["cost_usd"] is None or r.llm.cost_usd is None
+                                else llm["cost_usd"] + r.llm.cost_usd)}
+        done = {"document_ids": cited, "timings": timings, "provider": provider_of(res.model), "llm": llm,
+                "trace_url": trace_url}
+        root.update(output={"answer": res.text, "document_ids": cited}, metadata={"timings": timings})
+    if r.path == "agent" and r.llm and done.get("llm"):
+        llm = done["llm"]
+        done["llm"] = {**llm, "calls": llm["calls"] + 1, "input_tokens": llm["input_tokens"] + r.llm.input_tokens,
+                       "output_tokens": llm["output_tokens"] + r.llm.output_tokens,
+                       "cost_usd": (None if llm["cost_usd"] is None or r.llm.cost_usd is None
+                                    else llm["cost_usd"] + r.llm.cost_usd)}
+
+    if cache_rec["enabled"] and answer_text.strip() and done.get("document_ids") is not None:
+        with step(root, "cache-store", "span", input=question) as obs:
+            try:
+                svc.cache.store(ns, question, qvec, {
+                    "sources": sources, "answer": answer_text, "document_ids": done["document_ids"],
+                    "path": r.path, "trace_url": trace_url, "timings": done.get("timings")})
+                cache_rec["stored"] = True
+            except Exception as e:
+                cache_rec["stored"] = False
+                obs.update(level="WARNING", status_message=f"cache store failed ({type(e).__name__})")
+    root.update(metadata={"route": route_rec, "cache": cache_rec})
+    yield ServerSentEvent(event="done", data={**done, "route": route_rec, "cache": cache_rec})
+
+
+def replay_cached(root: Any, hit: Any, t0: float, trace_url: str | None, cache_rec: dict) -> Iterator[ServerSentEvent]:
+    """A cache hit: the stored sources and answer, sent the same way as a fresh answer (sources, token, done)."""
+    p = hit.payload
+    yield ServerSentEvent(event="sources", data={"documents": p["sources"], "retrieve_ms": ms(time.perf_counter() - t0)})
+    first_s = time.perf_counter() - t0
+    yield ServerSentEvent(event="token", data={"text": p["answer"]})
+    timings = {"retrieve_ms": None, "ttft_ms": ms(first_s), "total_ms": ms(time.perf_counter() - t0)}
+    cache_rec.update(hit=True, similarity=round(hit.similarity, 4), cached_question=hit.question,
+                     cached_at=hit.stored_at, original_trace_url=p.get("trace_url"), original_path=p.get("path"))
+    root.update(output={"answer": p["answer"], "document_ids": p["document_ids"]},
+                metadata={"timings": timings, "cache": cache_rec})
+    yield ServerSentEvent(event="done", data={
+        "document_ids": p["document_ids"], "timings": timings, "provider": "semantic cache (Redis)",
+        "llm": {"model": None, "calls": 0, "input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0,
+                "cost_usd": 0.0, "retries": 0},
+        "route": {"path": "cache", "reason": "answered from the semantic cache", "model": None, "error": None,
+                  "tokens": 0, "cost_usd": 0.0},
+        "cache": cache_rec, "trace_url": trace_url})
 
 
 def verify_step(svc: Services, root: Any, text: str, docs: list[dict], attempt: int) -> gv.Verdict:
@@ -492,7 +749,9 @@ def create_app(services: Services | None = None, limiter: RateLimiter | None = N
         return {"default_pipeline": svc.default_pipeline, "commit": os.environ.get("GIT_COMMIT", "unknown"),
                 "answerer": gateway.resolve(ANSWERER), "provider": PROVIDER,
                 "pipelines": {"hybrid": svc.config, **({"guarded": svc.guarded_config} if svc.verify else {}),
-                              **({"agent": svc.agent_config} if svc.agent else {})}}
+                              **({"agent": svc.agent_config} if svc.agent else {}),
+                              **({"fast": svc.fast_config} if svc.route and svc.embed else {})},
+                "r8_answerers": gateway.R8_ANSWERERS if svc.stream_model else []}
 
     def rate_limit(req: AskRequest, request: Request) -> None:
         """A dependency, so it runs before the response starts: the client gets a real HTTP 429, not a 200 stream
@@ -510,13 +769,21 @@ def create_app(services: Services | None = None, limiter: RateLimiter | None = N
             raise HTTPException(status_code=400, detail="The agent pipeline is not enabled on this server.")
         if req.pipeline == "guarded" and app.state.svc.verify is None:
             raise HTTPException(status_code=400, detail="The guarded pipeline is not enabled on this server.")
+        if req.pipeline == "fast" and (app.state.svc.route is None or app.state.svc.embed is None):
+            raise HTTPException(status_code=400, detail="The fast pipeline is not enabled on this server.")
+        if req.answerer is not None:
+            if (req.pipeline or app.state.svc.default_pipeline) != "hybrid":
+                raise HTTPException(status_code=400, detail="answerer can only be chosen with the hybrid pipeline.")
+            if app.state.svc.stream_model is None or req.answerer not in gateway.R8_ANSWERERS:
+                raise HTTPException(status_code=400, detail="This answer model is not offered by this server.")
 
     # FastAPI sends keep-alive comments while we wait; drive_in_thread keeps blocking work off the event loop.
     @app.post("/api/ask", response_class=EventSourceResponse)
     async def ask(req: AskRequest, _p: Annotated[None, Depends(pipeline_available)],
                   _: Annotated[None, Depends(rate_limit)]) -> AsyncIterator[ServerSentEvent]:
         history = [t.model_dump() for t in req.history]
-        async for event in drive_in_thread(answer_events(app.state.svc, req.question, history, req.pipeline)):
+        async for event in drive_in_thread(answer_events(app.state.svc, req.question, history, req.pipeline,
+                                                         req.answerer)):
             yield event
 
     return app

@@ -22,19 +22,47 @@ export interface Source {
   snippet?: string; // ~300-character quote from the doc's best-matching chunk
 }
 
+/** Day 10 trace panel: one traced step of the request (backend Timeline), times in ms since the request began. */
+export interface TraceStep {
+  name: string; // e.g. "search-bm25", "generate-answer"
+  type: string; // Langfuse observation type: span, retriever, generation, embedding, guardrail
+  depth: number; // 1 = a top-level step, 2 = inside it, ...
+  start_ms: number;
+  ms: number | null; // null = still running when the event was sent
+  model?: string;
+  tokens?: number;
+  cost_usd?: number | null;
+  level?: "WARNING" | "ERROR";
+  status?: string;
+}
+
 /** The `done` event. */
 export interface Done {
   document_ids: string[]; // cited ids, first-cited order, only ids the model was given
-  timings: { retrieve_ms: number; ttft_ms: number | null; total_ms: number };
+  timings: { retrieve_ms: number | null; ttft_ms: number | null; total_ms: number }; // retrieve null = cache hit
   provider: string;
   llm: {
-    model: string;
+    model: string | null; // null = answered from the semantic cache (no model call)
     input_tokens: number;
     cached_input_tokens: number;
     output_tokens: number;
     cost_usd: number | null; // list price
     retries: number;
     calls?: number; // model calls behind this answer (agent: rewrite + planning + answer; totals above cover all)
+    fallback_from?: string; // R7: this model failed, the backup model answered
+  };
+  /** Day 10: every traced step, for the trace panel. */
+  steps?: TraceStep[];
+  /** R7 fast pipeline only: which path answered and what the semantic cache did. */
+  route?: { path: "fast" | "agent" | "cache"; reason: string; model: string | null; error: string | null };
+  cache?: {
+    enabled: boolean;
+    hit: boolean;
+    best_similarity?: number | null;
+    similarity?: number;
+    cached_question?: string;
+    stored?: boolean;
+    error?: string;
   };
   /** Only from the R5 agent pipeline: what it searched and why it stopped. */
   agent?: {
@@ -84,7 +112,7 @@ export interface Turn {
   retrieveMs: number | null;
   text: string;
   done: Done | null;
-  error: { message: string; traceUrl: string | null } | null;
+  error: { message: string; traceUrl: string | null; steps?: TraceStep[] } | null;
   retracted?: number; // R6: answers withdrawn after a failed evidence check (0 or 1)
 }
 

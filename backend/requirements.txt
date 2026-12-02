@@ -19,3 +19,5 @@ langfuse==5.2.0
 # Day 8 (R5): the LangGraph agent and the MCP tool server/client (MCP SDK 2.x: MCPServer, snake_case fields)
 langgraph==1.2.24
 mcp==2.3.0
+# Day 11 (R7): the semantic cache client (compose service redis)
+redis==8.2.0

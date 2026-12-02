@@ -1,0 +1,14 @@
+# Days 10-12 eval queue, run by infra/eval_queue.sh in this order (one run at a time; ~3-4 h each, judge-paced).
+# The judge allows ~2 dev runs a day (1M tokens/day); a run that hits the limit resumes after the daily reset.
+
+# R7: the cache threshold check again, now with the frozen golden questions too (~15 min, no judge)
+cache-threshold
+# Day 11, R7: semantic cache + router (fast path / agent) + parallel search + backup answer model, dev 100
+answers R7-fast --pipeline fast
+# R7: the same 20 dev questions asked again (now in the cache): latency of a cache hit; no judge, no answer model
+cache-replay 20
+# Day 10: the served R3 pipeline on the frozen golden set (synthetic, hand-checked sample)
+answers R3-hybrid-fixed-golden --slice golden --pipeline hybrid
+# Day 12, R8: the R3 pipeline with other answer models, dev 100 (gemini-3.5-flash-lite = the R3 run itself)
+answers R8-qwen-3.8-27b --pipeline hybrid --answerer cerebras/qwen-3.8-27b
+answers R8-gemini-3.1-flash-lite --pipeline hybrid --answerer gemini/gemini-3.1-flash-lite

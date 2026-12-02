@@ -6,6 +6,7 @@ import type { Turn } from "@/lib/types";
 import { AnswerText } from "./AnswerText";
 import { IconAlert, IconArrowUpRight, IconCheck } from "./icons";
 import { RunStats } from "./RunStats";
+import { TracePanel } from "./TracePanel";
 
 interface Props {
   turn: Turn;
@@ -167,6 +168,11 @@ export function TurnView({ turn, first, focused, canFocus, onFocus, activeDoc, o
       {status === "stopped" ? <p className="mt-4 text-[12.5px] text-muted">You stopped this answer.</p> : null}
 
       {turn.done ? <RunStats done={turn.done} /> : null}
+      {turn.done?.steps?.length ? (
+        <TracePanel steps={turn.done.steps} totalMs={turn.done.timings.total_ms} traceUrl={turn.done.trace_url} />
+      ) : turn.error?.steps?.length ? (
+        <TracePanel steps={turn.error.steps} traceUrl={turn.error.traceUrl} />
+      ) : null}
     </article>
   );
 }

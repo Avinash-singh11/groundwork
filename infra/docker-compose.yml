@@ -1,5 +1,5 @@
 # Groundwork services on the Oracle VM. Start: `docker compose up -d` (run inside infra/).
-# Day 4: Postgres + pgvector. Day 5: the backend API. Day 7: Caddy for HTTPS. Later: Redis (Day 11).
+# Day 4: Postgres + pgvector. Day 5: the backend API. Day 7: Caddy for HTTPS. Day 11: Redis (semantic cache).
 services:
   db:
     build: ./db                            # db/Dockerfile = pgvector/pgvector:0.8.7-pg18 + pg_search (BM25), Day 4 R3
@@ -44,6 +44,8 @@ services:
     depends_on:
       db:
         condition: service_healthy         # start only after Postgres answers
+      redis:
+        condition: service_healthy
     env_file:
       - ../.env                            # GEMINI_API_KEY + LANGFUSE_* (git-ignored; copied to the VM by scp, never committed)
     environment:
@@ -58,6 +60,8 @@ services:
       # (hybrid = R3, the measured live configuration; agent = R5, only after its run is measured).
       MCP_URL: http://mcp:8001/mcp
       PIPELINE: ${PIPELINE:-hybrid}
+      # Day 11 (R7): the semantic cache of the "fast" pipeline
+      REDIS_URL: redis://redis:6379/0
     volumes:
       - ${HOME}/hf-cache:/root/.cache/huggingface   # bge query encoder, already downloaded on Day 4
     ports:
@@ -101,6 +105,20 @@ services:
       timeout: 10s
       retries: 3
       start_period: 60s
+
+  # Day 11 (R7): Redis for the semantic cache. No `ports:` = only the backend reaches it. A cache, not a database:
+  # nothing is saved to disk, a restart starts empty; past 256 MB the least recently used keys are dropped.
+  redis:
+    image: redis:8-alpine                    # 8.x line (8.12.0 on 2026-12-02)
+    container_name: groundwork-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb",
+              "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # Day 7: the only service the internet can reach. HTTPS on 443 (certificate from Let's Encrypt, automatic),
   # port 80 for the certificate check and the redirect to https. Start (inside infra/): docker compose up -d caddy

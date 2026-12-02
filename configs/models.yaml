@@ -8,10 +8,36 @@ models:
   verifier: groq/openai/gpt-oss-120b      # R6 support judge: checks each answer sentence against its verified quotes;
                                            # a different model from the answerer (no self-grading), off Gemini's quota
   judge: cerebras/gpt-oss-120b            # same gpt-oss-120b as the first plan; Cerebras free trial (1M tokens/day)
+  generator: cerebras/qwen-3.8-27b        # Day 10 golden set: writes the synthetic questions. Another model family than
+                                           # the answerer (Gemini) and the judge (gpt-oss), so neither grades or answers
+                                           # its own questions. Same Qwen 3.8 27B first ran on Groq's free tier
+                                           # (questions 1-97), which hit its daily token limit; the rest run on
+                                           # Cerebras (trial credit, 150K tokens/minute). gemini-3-flash-preview was
+                                           # tried first: its free tier is 20 requests/day
+  router: groq/openai/gpt-oss-20b         # R7: small, fast model that sends a question to the fast path or the agent
+
+# R7: when the answerer still fails after its retries (e.g. Google's 503 "high demand", seen 2026-12-02), the call
+# is made once more on this model. Another provider (when Google is overloaded, its other models were too, same
+# minute) that takes the ~18K-token answer prompt (Groq free: 8K tokens/minute; gemma-4: 16K/minute; can't).
+# Cerebras trial credit, until 2026-12-24; after that the backup fails and the error reaches the user as before.
+fallbacks:
+  gemini/gemini-3.5-flash-lite: cerebras/qwen-3.8-27b
+
+# R8: answer models the API may be asked for by name (request field "answerer"); anything else is refused.
+# Checked 2026-12-02 with an 18K-token prompt: gemini-3-flash-preview (20 requests/day free) and gemma-4-31b-it
+# (16K input tokens/minute free) can't run 100 questions; Groq's free models allow 8K tokens/minute.
+r8_answerers:
+  - gemini/gemini-3.5-flash-lite
+  - cerebras/qwen-3.8-27b               # open-weight model, Cerebras trial credit ($0.99/M input at list price)
+  - gemini/gemini-3.1-flash-lite        # the previous Gemini Flash-Lite, free tier
 
 # Client-side pacing: max requests per minute we send to a model, set just under the provider's limit,
 # so a long eval run never hits 429 errors. Real model ids, not roles.
 rpm_limits:
-  cerebras/gpt-oss-120b: 5        # Cerebras free trial limit for this model is 5 RPM
+  cerebras/gpt-oss-120b: 2.4      # Cerebras trial: 5/minute but also 150/hour (headers, 2026-12-02) = 2.5/minute
   gemini/gemini-3.5-flash-lite: 14  # AI Studio free tier shows ~15 RPM
   groq/openai/gpt-oss-120b: 6     # Groq free tier: 30 RPM but 8K tokens/minute; a verifier call is ~1-2K tokens
+  groq/openai/gpt-oss-20b: 15     # router: ~400 tokens a call, so 8K tokens/minute allows ~20
+  groq/qwen/qwen3.8-27b: 2.4      # generator: ~3K tokens a call and 8K tokens/minute
+  cerebras/qwen-3.8-27b: 30       # trial: 450/minute, 150K tokens/minute (headers); an answer is ~13-18K tokens
+  gemini/gemini-3.1-flash-lite: 14

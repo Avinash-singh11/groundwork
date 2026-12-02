@@ -27,9 +27,27 @@ export function RunStats({ done }: { done: Done }) {
         ))}
       </dl>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-2 text-[11.5px] text-muted">
-        <span className="font-mono">{llm.model.split("/").pop()}</span>
+        <span className="font-mono">{llm.model ? llm.model.split("/").pop() : "no model call"}</span>
         <span className="text-faint">·</span>
         <span>{done.provider}</span>
+        {done.route ? (
+          <>
+            <span className="text-faint">·</span>
+            <span title={done.route.reason}>
+              {done.route.path === "cache"
+                ? `semantic cache hit (similarity ${done.cache?.similarity?.toFixed(3) ?? "?"})`
+                : done.route.path === "agent"
+                  ? "routed to the agent"
+                  : "fast path"}
+            </span>
+          </>
+        ) : null}
+        {llm.fallback_from ? (
+          <>
+            <span className="text-faint">·</span>
+            <span title={`${llm.fallback_from} failed; the backup model answered`}>backup model</span>
+          </>
+        ) : null}
         {llm.retries ? (
           <>
             <span className="text-faint">·</span>
