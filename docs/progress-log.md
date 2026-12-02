@@ -5,6 +5,28 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-12-02 - Day 9 (calendar Day 11): R6 guardrails built, probed twice, measured on dev 100; not served
+
+- Done: guardrails module (exact-quote check in code, support judge on Groq gpt-oss-120b, retry once, prune or
+  refuse), API pipeline `guarded` (SSE events checking/verify/retract, done.answer/evidence/guardrails), MCP tool
+  verify_quote, harness `--pipeline guarded --per-type N` + R6 metrics, UI quote-check step and verified quotes,
+  evals/check_injection.py. R6b fix after probe 1: short quotes accepted only as whole document lines, < > = % kept.
+- Files: backend/groundwork/guardrails/{quotes,verify}.py (new), api/main.py, llm/answer.py, tools/server.py,
+  configs/models.yaml, evals/run_answers.py, evals/check_injection.py, backend/tests/test_guardrails.py (new),
+  frontend/{lib/evidence.ts (new), lib/types.ts, lib/ask.ts, lib/history.ts, components/TurnView.tsx, AnswerText.tsx,
+  Workspace.tsx}, results/R6-guardrails__20261202-080143/, results/leaderboard.md.
+- Numbers: R6 overall 0.557 / correct 0.660 / complete 0.614, p50/p95 3704/18404 ms, 2.78 LLM calls, quotes found 0.970,
+  retried 0.39, refused answerable 5/96 (results/R6-guardrails__20261202-080143) vs R3 0.607. Per question vs R3:
+  11 better / 17 worse. Probes (data/probe, 2 per type, seed 9; R3 0.595 there): R6 0.561, R6b 0.543, both < gate 0.565.
+  Injection smoke test (3 synthetic cases): leaks R0 prompt 1/3, R6 prompt 0/3. Tests: backend 72/72, frontend 20/20.
+- Problems: answers ~32% shorter (median 475 -> 325 chars; detail moves into the stripped EVIDENCE block); verifier too
+  strict on counts/"most"; conflict rule invents conflicts; p95 18.4 s; answer cost n/a (no LiteLLM price for the
+  Groq verifier calls). LaTeX/Tectonic download was blocked by the permission classifier.
+- Waiting on owner: commit today's wrap files + R6 run folder; regenerate the DuckDNS token; retype the Vercel env value;
+  pin the repo + About box (repo is public now).
+- Next step: Day 10: golden set (~100 synthetic questions, hand-checked sample) + trace panel in the UI; explain the
+  design first, wait for "go".
+
 ## 2026-12-02 - Day 8b (calendar Day 11): R5 run, diagnosis, R5b fixes + 20-question probe; agent not shipped
 
 - Done: R5 agent answer run on dev 100 via the API. Per-question diagnosis: RRF over the agent's searches pushed R3's

@@ -243,3 +243,18 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `curl -s http://127.0.0.1:8000/api/config \| grep -o '"anchor[^,]*'` | Prints the agent's anchor setting from the live API (`grep -o` = only the matching part) | After a rebuild, to prove the new code runs. Empty output right after a restart can mean the API is still starting (`-s` hides "connection refused"): wait 10 s and retry |
 | `COPY backend/groundwork/ ...` line in the build log with `CACHED` | Docker reused the old layer = the code files did not change | After `git pull` + `--build`: CACHED here means the pull did not bring new code |
 | `docker run -d --name gw-<probe> ... evals/run_answers.py --run-id <id> --limit 20 --results-dir /app/data/probe ...` | A small test run saved under data/ (git-ignored), never in results/ | A cheap check before a full run. Note: the first 20 dev questions are all `basic`; a fair probe needs a mix of types |
+
+## Day 9: R6 guardrails runs (VM inside ~/groundwork unless marked)
+
+| Command | What it does | When to use it |
+|---|---|---|
+| `grep -c '^GROQ_API_KEY=' ~/groundwork/.env` | Counts lines that set the key (`-c` = count only), so it shows `1` without printing the secret | Checking a key exists before a run that needs it |
+| `docker run --rm --network infra_default -v ~/groundwork:/app -w /app groundwork-backend python -I evals/check_injection.py` | Sends 3 planted "ignore your rules" documents to the real answer model with the R0 and R6 prompts and prints leaks | Smoke-testing the documents-are-data defence |
+| `printf 'RATE_LIMIT_PER_IP_HOUR=0\nRATE_LIMIT_PER_DAY=0\n' >> .env` then `GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d backend` (in infra/) | Appends the two "limits off" lines (`>>` = append, never overwrite) and recreates the API with them | Before any answer run through the API |
+| `until curl -sf http://127.0.0.1:8000/api/health; do sleep 2; done; docker run -d --name gw-<run> ...` | Waits until the API answers (`-s` silent, `-f` fail on HTTP error) and only then starts the run | Right after restarting the backend: a run started too early dies with `Connection refused` |
+| `docker run -d --name gw-<probe> --network infra_default -v ~/groundwork:/app -w /app groundwork-backend python -I evals/run_answers.py --run-id <id> --api http://backend:8000 --pipeline guarded --per-type 2 --results-dir /app/data/probe --hardware '...'` | A 20-question probe: 2 questions of every type (fixed seed), saved under data/ (git-ignored) | Cheap check of a change before a full dev-100 run |
+| `docker run -d --name gw-r6 ... evals/run_answers.py --run-id R6-guardrails --api http://backend:8000 --pipeline guarded --hardware '...'` | The full dev-100 R6 run, results in results/ | The official R6 row |
+| `docker rm gw-<name>` | Deletes a stopped container so its name can be reused | `Conflict. The container name ... is already in use` |
+| `scp -r -i $HOME\.ssh\oracle_groundwork ubuntu@<vm-ip>:groundwork/data/probe/<folder> data/probe/` (laptop PowerShell) | Copies a whole folder from the VM to the laptop (`-r` = recursive) | After a probe or run; must run on the LAPTOP (on the VM it fails with `Permission denied (publickey)`) |
+| `ssh -o ServerAliveInterval=60 -i $HOME\.ssh\oracle_groundwork ubuntu@<vm-ip>` (laptop) | SSH with a keep-alive ping every 60 s | Sessions that keep dropping with `client_loop: send disconnect` |
+| Prompt check: `PS C:\...>` = laptop, `ubuntu@groundwork-vm:~$` = VM | Tells you which machine a command will run on | Before every scp/ssh/git command |
