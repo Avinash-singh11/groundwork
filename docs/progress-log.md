@@ -5,6 +5,29 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-12-02 - Days 10-12 code (calendar Day 11, evening): golden set drafted, trace panel, R7 + R8 code, Results page; no runs yet
+
+- Done: built and tested Days 10-12 code: golden set generator (5 types x 20, code checks, absence search), trace panel
+  (done.steps), R7 pipeline `fast` (Redis semantic cache 0.92 + number guard, router gpt-oss-20b in parallel with the
+  search, BM25 on a 2nd connection, backup answerer cerebras/qwen-3.8-27b), R8 `answerer` option, list_price cost fix,
+  eval queue (auto-resume), /results page. Golden draft generated on the VM (staging copy ~/gw-stage). Owner switched
+  back to the step-by-step procedure (owner runs VM commands).
+- Files: evals/{make_golden,cache_check,export_results}.py (new), evals/run_answers.py, backend/groundwork/{cache/semantic.py,
+  llm/router.py (new), api/main.py, llm/gateway.py, observability/tracing.py}, backend/tests/test_fast.py (new),
+  configs/models.yaml, infra/{docker-compose.yml, eval_queue.sh, queue.txt}, frontend/{app/results/page.tsx,
+  components/TracePanel.tsx, lib/trace.ts, lib/results.json (new), RunStats, TurnView, TopBar, Workspace, ask, types}.
+- Numbers: none from saved runs. Staging checks (not runs): cache hit 34.5 ms vs 3.3 s fresh; threshold check (dev 100,
+  30 rewordings): max different-question similarity 0.776, rewordings hit 80% at 0.92, 0 false hits (VM ~/gw-stage/
+  results/cache-check-threshold__20261202-153439, not in the repo). Golden: 160 generated, 149 passed checks.
+  Tests: backend 93/93, frontend 26/26, next build OK.
+- Problems: free-tier limits found: gemini-3-flash-preview 20 RPD, gemma-4-31b 16K input tokens/min, Groq qwen daily
+  token limit (golden stopped at 97/160, finished on Cerebras); Cerebras judge also 150 req/hour (dev run ~4 h);
+  Google 503 overload broke the live site 14:25 UTC (no backup model live yet). The autonomous batch cost many tokens.
+- Waiting on owner: hand-check 25 questions in evals/golden_review.md (keep / drop: reason), then say "review done";
+  commit the code; DuckDNS token; Vercel env retype; check Cerebras credit balance (cloud.cerebras.ai -> Billing).
+- Next step: owner finishes the hand-check -> assistant runs make_golden.py apply-review on the laptop (freeze, fix
+  generator note) -> owner commits golden files -> deploy on VM (pull, redis, rebuild) -> start infra/eval_queue.sh.
+
 ## 2026-12-02 - Day 9 (calendar Day 11): R6 guardrails built, probed twice, measured on dev 100; not served
 
 - Done: guardrails module (exact-quote check in code, support judge on Groq gpt-oss-120b, retry once, prune or

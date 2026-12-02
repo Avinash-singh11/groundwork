@@ -258,3 +258,25 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `scp -r -i $HOME\.ssh\oracle_groundwork ubuntu@<vm-ip>:groundwork/data/probe/<folder> data/probe/` (laptop PowerShell) | Copies a whole folder from the VM to the laptop (`-r` = recursive) | After a probe or run; must run on the LAPTOP (on the VM it fails with `Permission denied (publickey)`) |
 | `ssh -o ServerAliveInterval=60 -i $HOME\.ssh\oracle_groundwork ubuntu@<vm-ip>` (laptop) | SSH with a keep-alive ping every 60 s | Sessions that keep dropping with `client_loop: send disconnect` |
 | Prompt check: `PS C:\...>` = laptop, `ubuntu@groundwork-vm:~$` = VM | Tells you which machine a command will run on | Before every scp/ssh/git command |
+
+## Days 10-12: golden set, eval queue, cache checks, Results page (VM inside ~/groundwork unless marked)
+
+| Command | What it does | When to use it |
+| --- | --- | --- |
+| `docker run -d --name gw-golden -v ~/groundwork:/app -w /app groundwork-backend sh -c 'python -I evals/make_golden.py generate && python -I evals/make_golden.py select'` | Writes ~160 candidate questions from corpus documents (resumable, data/golden/candidates.jsonl), then picks 20 per type + 25 for the hand-check | Once, to build the golden set |
+| `python -I evals/make_golden.py apply-review` | Reads your keep/drop verdicts in evals/golden_review.md, replaces dropped questions, freezes evals/golden_set_100.json | After the hand-check; the set never changes afterwards |
+| `nohup bash infra/eval_queue.sh infra/queue.txt > ~/eval-queue.log 2>&1 &` | Runs every job in infra/queue.txt one after another in the background; `nohup` = keeps running after you log out, `&` = gives the prompt back | Long runs you don't want to babysit |
+| `tail -n 20 ~/eval-queue.status` | One line per queue event: START / PAUSED (rate limit, resumes in 30 min) / DONE with the score / FAILED | Checking on the queue |
+| `pkill -f eval_queue.sh; docker rm -f $(docker ps -aq -f name=gw-q-)` | Stops the queue and its running container (`-f` = match the full command line) | Something is wrong and the queue must stop; then put the rate limits back (delete the RATE_LIMIT_* lines in infra/.env, restart backend) |
+| `docker run --rm --network infra_default -v ~/groundwork:/app -v ~/hf-cache:/root/.cache/huggingface -w /app groundwork-backend python -I evals/cache_check.py threshold` | Similarity between different questions vs rewordings at each cache threshold | Before changing the semantic cache threshold |
+| `docker compose up -d redis` (inside infra/) | Starts Redis, the semantic cache (no port opened to the outside) | Day 11 deploy |
+| `docker exec groundwork-redis redis-cli dbsize` | How many keys the cache holds | Checking the cache fills up |
+| `python -I evals/export_results.py` (laptop) | Rebuilds frontend/lib/results.json (the Results page data) from the run folders | After copying new run folders to the laptop |
+| `docker logs --tail 8 gw-golden` | Last 8 lines a container printed (`--tail N` = only the end) | Checking a background job |
+| `docker ps -a --filter name=gw-golden --format '{{.Status}}'` | Is this container running (`Up ...`) or finished (`Exited (code) ...`); `-a` includes stopped ones | Before restarting a job |
+| `tail -n 3 <file>.jsonl \| python3 -c "import sys,json; [print(json.loads(l).get('error')) for l in sys.stdin]"` | Prints one field of the last 3 JSON lines | Reading why the last candidates failed |
+| `docker stop gw-golden && docker rm gw-golden` | Stops a container, then deletes it so its name can be reused (`&&` = second only if the first worked) | A job that is failing over and over |
+| `scp -i $HOME\.ssh\oracle_groundwork <file> ubuntu@<vm-ip>:gw-stage/<path>` (laptop) | Copies one laptop file to the VM | Sending a fixed script to the VM before it is committed |
+| `scp -i ... ubuntu@<vm-ip>:<file1> ubuntu@<vm-ip>:<file2> evals/` (laptop) | Copies several VM files in one command into a laptop folder | Fetching generated files |
+| `mkdir data\golden -Force` (laptop PowerShell) | Makes a folder; `-Force` = no error if it already exists | Before copying files into a new folder |
+| `docker run --rm ... python -I -c "...complete('generator', ...)..."` | One tiny model call through our gateway with the script's own settings | Checking a new provider/model works before a long job |
