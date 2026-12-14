@@ -1,0 +1,1953 @@
+{
+  "status": "frozen",
+  "created": "2026-12-02T16:25:23+00:00",
+  "generator": "Qwen 3.8 27B: groq/qwen/qwen3.8-27b for the first 97 of 160 candidates, cerebras/qwen-3.8-27b for the rest (same model)",
+  "seed": 10,
+  "per_type": 20,
+  "candidates": {
+    "generated": 160,
+    "passed_checks": 149
+  },
+  "review_ids": [
+    "gld_001",
+    "gld_002",
+    "gld_003",
+    "gld_015",
+    "gld_020",
+    "gld_023",
+    "gld_024",
+    "gld_025",
+    "gld_032",
+    "gld_035",
+    "gld_045",
+    "gld_054",
+    "gld_055",
+    "gld_056",
+    "gld_058",
+    "gld_069",
+    "gld_071",
+    "gld_074",
+    "gld_075",
+    "gld_080",
+    "gld_085",
+    "gld_088",
+    "gld_091",
+    "gld_097",
+    "gld_100"
+  ],
+  "spares": {
+    "basic": [
+      "dsid_d9da06d1cd194de2a0a24bc4fdee46d6",
+      "dsid_7a0e6d36d1e642de9239edd9ff2fc079",
+      "dsid_3ef8669e71e64c40bb3d640b80691e8f",
+      "dsid_06152ac5bce6410596db2b6e5f92ca74",
+      "dsid_f7bc02a18da14472910b259093026868",
+      "dsid_857914c87ae04c53a704d5fd08f16249",
+      "dsid_6b6d5da5a8864c18ae44cd88ea7ef47c",
+      "dsid_06b9509f13fa4886bd75891e9c3f57d0",
+      "dsid_9c78a1cd82c54715a22451a18b169ec3"
+    ],
+    "semantic": [
+      "dsid_97e59764b82f417bb4ca5f9ed86050b7",
+      "dsid_e6688a28d79a4f118a88e8fda5e05143",
+      "dsid_3fe29a18efe14681bc9492f89b92377c",
+      "dsid_67e3549e58254f2f84ac5e18d1c7eea3",
+      "dsid_2a3c55dcee75437d82377c76ce4bd962",
+      "dsid_53f9d761d058482c8258b409798c012e",
+      "dsid_fde6186a90b441308bf70f369e44c659",
+      "dsid_45914327aaa1468aa5e616a1ac216e5f",
+      "dsid_bf6207ab1e75462eb1ba6045251cc11f"
+    ],
+    "intra_document_reasoning": [
+      "dsid_c4d78bd0450d484e9dfc1a4278fafee5",
+      "dsid_67da912f747b40fba983789ae04cc399",
+      "dsid_b5c1801880e544708f4bd6669e001302",
+      "dsid_d8b33a188391418898f1e9aa7f291eec",
+      "dsid_1811b4629be440a582aa702772dd8ea4",
+      "dsid_e35c37b7752540de8f1487432e78266c",
+      "dsid_9d69ea803bb6468eafa52ce6be65d895",
+      "dsid_61391a6dc3824fb8b550e9b1928f0ee3",
+      "dsid_e08a86cdc5ef4c67bd3fed15834f92bd"
+    ],
+    "constrained": [
+      "dsid_6fb5f40141cc4234bb0d05718fc95e22",
+      "dsid_de6b49c261c64af3885c8d0603ef134d",
+      "dsid_1bf637ce163a48c6a6c6b97cf2bac7be",
+      "dsid_3070c14c46b840c097e3b5a95480569d",
+      "dsid_9477099f5f384329a6bdad398a529319",
+      "dsid_9aaf24bb84a94367bbbd83d0c3eba564",
+      "dsid_20419063aaf64e7a8db743f9d4856bb0",
+      "dsid_44486e250edc436ba9724f673aeb1d61",
+      "dsid_a2eb6107215f46e18b3e12f6b6e1beb4",
+      "dsid_3e5837655ec54488952e04b82cfb831a"
+    ],
+    "info_not_found": [
+      "dsid_d0955bcbce8c492684def9d6a453a664",
+      "dsid_3ffba9207e6e404285679e69ccc72994",
+      "dsid_aa019f1096684a479a9e997dc604ad2f",
+      "dsid_d88c0ce57dc44ff68dde87b2ea0d48ab",
+      "dsid_24d941c42eec471a933589e211e1d57c",
+      "dsid_cf9844845101463cb9173720ebc36e3b",
+      "dsid_99aeda9b75cb42abaf67f2951dd4036d",
+      "dsid_f912a6d60ac647b5a463e981a66e8acd",
+      "dsid_7516b3031ec2486cabcac36b163de113"
+    ]
+  },
+  "questions": [
+    {
+      "question_id": "gld_001",
+      "question_type": "basic",
+      "question": "What is the maximum duration for Just-In-Time (JIT) sudo access recommended by InfoSec for a cross-team secondment involving privileged maintenance on a shared internal lab machine?",
+      "expected_doc_ids": [
+        "dsid_41b9832798904652b7dcf2e5654ee46a"
+      ],
+      "gold_answer": "8 hours",
+      "answer_facts": [
+        "The recommended maximum duration is 8 hours",
+        "This applies to JIT access via PAM"
+      ],
+      "source_doc_id": "dsid_41b9832798904652b7dcf2e5654ee46a",
+      "source_type": "jira",
+      "doc_title": "Temporary elevated sudo for cross-team secondment and laptop ownership transfer — policy clarification",
+      "evidence_quote": "Recommend JIT access via PAM with max 8 hours, renewal only with manager + security approval.",
+      "generator_answer": "8 hours"
+    },
+    {
+      "question_id": "gld_002",
+      "question_type": "basic",
+      "question": "What is the namespace prefix used for the stable string error codes defined in the runtime validator changes?",
+      "expected_doc_ids": [
+        "dsid_999de1c97aba448ea77eebb1fe854196"
+      ],
+      "gold_answer": "RVD.",
+      "answer_facts": [
+        "The namespace prefix for stable string error codes is RVD."
+      ],
+      "source_doc_id": "dsid_999de1c97aba448ea77eebb1fe854196",
+      "source_type": "linear",
+      "doc_title": "Param validator fuzz harness and error metadata enrichment",
+      "evidence_quote": "define stable string codes with short namespace 'RVD.' (e.g., RVD.MISSING_FIELD, RVD.TYPE_MISMATCH, RVD.VALUE_OUT_OF_RANGE, RVD.PATTERN_MISMATCH)",
+      "generator_answer": "RVD."
+    },
+    {
+      "question_id": "gld_003",
+      "question_type": "basic",
+      "question": "For the FinSight POC pre-warm proposal, what is the blended hourly cost estimate if using A100-equivalent GPUs for both the pre-warm and dynamic pools, assuming an 8-minute burst within the hour?",
+      "expected_doc_ids": [
+        "dsid_d4d05b15a88346f1b850d12e4d6932c6"
+      ],
+      "gold_answer": "The blended hourly cost is $11.05/hr.",
+      "answer_facts": [
+        "The scenario uses A100-equivalent GPUs for both pre-warm and dynamic pools.",
+        "The burst duration is 8 minutes within an hour.",
+        "The calculated blended hourly cost is $11.05/hr."
+      ],
+      "source_doc_id": "dsid_d4d05b15a88346f1b850d12e4d6932c6",
+      "source_type": "google_drive",
+      "doc_title": "Pre-warm demand forecast pool proposal for customer-POC",
+      "evidence_quote": "For an 8-minute burst inside an hour: blended hourly = ( (8/60)*35.84 + (52/60)*7.17 ) = $11.05/hr on average that hour.",
+      "generator_answer": "The blended hourly cost is $11.05/hr."
+    },
+    {
+      "question_id": "gld_004",
+      "question_type": "basic",
+      "question": "According to Redwood's metric curation playbook, what is the maximum number of unique tag combinations per minute allowed for a metric classified as 'low' cardinality, and what is the standard retention period for curated metrics?",
+      "expected_doc_ids": [
+        "dsid_1ee5d4713a6347ba876a3c8d5e3378e9"
+      ],
+      "gold_answer": "Low cardinality allows up to 50 unique tag combinations per minute, and the default retention for curated metrics is 365 days.",
+      "answer_facts": [
+        "Low cardinality metrics allow up to 50 unique tag combinations per minute.",
+        "The default retention period for curated metrics is 365 days."
+      ],
+      "source_doc_id": "dsid_1ee5d4713a6347ba876a3c8d5e3378e9",
+      "source_type": "confluence",
+      "doc_title": "Metric Curation and Backfill Playbook",
+      "evidence_quote": "Low: <= 50 unique tag combinations per minute.",
+      "generator_answer": "Low cardinality allows up to 50 unique tag combinations per minute, and the default retention for curated metrics is 365 days."
+    },
+    {
+      "question_id": "gld_005",
+      "question_type": "basic",
+      "question": "Who is the hiring manager joining the 20-minute phone screen for Ari Yamaguchi's application to the Product Designer (Growth) role at Redwood Inference?",
+      "expected_doc_ids": [
+        "dsid_c829dc103a9a4643bde4714bf110b828"
+      ],
+      "gold_answer": "Karthik Iyer",
+      "answer_facts": [
+        "The hiring manager's name is Karthik Iyer."
+      ],
+      "source_doc_id": "dsid_c829dc103a9a4643bde4714bf110b828",
+      "source_type": "gmail",
+      "doc_title": "Intro: Product Designer (Growth) — quick 20m sync?",
+      "evidence_quote": "The interview will be with Karthik (hiring manager) and will be a conversational screen — no take-homes.",
+      "generator_answer": "Karthik Iyer"
+    },
+    {
+      "question_id": "gld_006",
+      "question_type": "basic",
+      "question": "In the safety session held on March 11, 2026, regarding the FlashAttention kernel drift detector and auto-tuner, what was the agreed-upon default cooldown period per worker before allowing another kernel switch?",
+      "expected_doc_ids": [
+        "dsid_4c728280c5a34c48abbdcd4bf5075518"
+      ],
+      "gold_answer": "10 minutes",
+      "answer_facts": [
+        "The agreed-upon default cooldown period was 10 minutes."
+      ],
+      "source_doc_id": "dsid_4c728280c5a34c48abbdcd4bf5075518",
+      "source_type": "linear",
+      "doc_title": "Attention kernel drift detector and auto-tuner playbook",
+      "evidence_quote": "Safety session: agreed on cooldown default 10m and hysteresis window of 2 probes.",
+      "generator_answer": "10 minutes"
+    },
+    {
+      "question_id": "gld_007",
+      "question_type": "basic",
+      "question": "What specific MTU value did the Nimbus infrastructure team test in a dev AZ but found unstable due to misconfiguration or other issues?",
+      "expected_doc_ids": [
+        "dsid_e6cb9ec0276d4009ada0c9b40ec0b8f8"
+      ],
+      "gold_answer": "Jumbo frames (9000 MTU)",
+      "answer_facts": [
+        "The team tested jumbo frames.",
+        "The MTU value corresponding to jumbo frames is 9000."
+      ],
+      "source_doc_id": "dsid_e6cb9ec0276d4009ada0c9b40ec0b8f8",
+      "source_type": "fireflies",
+      "doc_title": "Edge proxy, MTU & quantization latency tuning for private VPC",
+      "evidence_quote": "default 1500; we tried jumbo frames in a dev AZ but saw flakiness.",
+      "generator_answer": "Jumbo frames (9000 MTU)"
+    },
+    {
+      "question_id": "gld_008",
+      "question_type": "basic",
+      "question": "Which long-term fix option did the eng-platform team decide to implement to resolve quota misattribution caused by sticky routing, specifically regarding how the original project claim is processed by the quota service?",
+      "expected_doc_ids": [
+        "dsid_6248cf434bbe4e95bf16fb435ecd5729"
+      ],
+      "gold_answer": "Forward the original project claim in the `x-original-project` header and configure the quota service to prefer it. Leo Ortiz is responsible for prototyping the header passthrough in the proxy and adding an integration test.",
+      "answer_facts": [
+        "The chosen fix involves forwarding the original project claim in the `x-original-project` header.",
+        "The quota service should be configured to prefer the `x-original-project` header.",
+        "Leo Ortiz is assigned to prototype the header passthrough and add an integration test."
+      ],
+      "source_doc_id": "dsid_6248cf434bbe4e95bf16fb435ecd5729",
+      "source_type": "slack",
+      "doc_title": "eng-platform",
+      "evidence_quote": "agree option 2. i'll prototype header passthrough in proxy and add an integration test that quota prefers x-original-project.",
+      "generator_answer": "Forward the original project claim in the `x-original-project` header and configure the quota service to prefer it. Leo Ortiz is responsible for prototyping the header passthrough in the proxy and adding an integration test."
+    },
+    {
+      "question_id": "gld_009",
+      "question_type": "basic",
+      "question": "In the grafana dashboard update for hardware profile selection, which specific metric bucket was used in the PromQL snippet to calculate the p95 end-to-end latency split by hardware profile?",
+      "expected_doc_ids": [
+        "dsid_09824d73b720439e81802635dbadbbbf"
+      ],
+      "gold_answer": "redwood_inference_request_latency_seconds_bucket",
+      "answer_facts": [
+        "The metric bucket used is redwood_inference_request_latency_seconds_bucket"
+      ],
+      "source_doc_id": "dsid_09824d73b720439e81802635dbadbbbf",
+      "source_type": "github",
+      "doc_title": "Add dashboard panels for hardware profile selection + tail latency regressions",
+      "evidence_quote": "histogram_quantile(0.95, sum by (le, hardware_profile, hardware_profile_source) (rate(redwood_inference_request_latency_seconds_bucket{route=~\"$route\",pool=~\"$pool\",region=~\"$region\",model=~\"$model\"}[$__rate_interval])))",
+      "generator_answer": "redwood_inference_request_latency_seconds_bucket"
+    },
+    {
+      "question_id": "gld_010",
+      "question_type": "basic",
+      "question": "During the mid-pilot performance scrub with SummitBridge Health, what was the improvement in p95 latency for the Redwood hosted configuration compared to the incumbent provider's baseline?",
+      "expected_doc_ids": [
+        "dsid_d4f4c47b83844871b944ed55e298a634"
+      ],
+      "gold_answer": "The p95 latency improved by roughly 14%, dropping from 420ms on the baseline to 360ms on Redwood hosted.",
+      "answer_facts": [
+        "The p95 latency for the baseline was 420ms.",
+        "The p95 latency for the Redwood hosted configuration was 360ms.",
+        "This represents a roughly 14% improvement."
+      ],
+      "source_doc_id": "dsid_d4f4c47b83844871b944ed55e298a634",
+      "source_type": "fireflies",
+      "doc_title": "Mid-pilot performance scrub — SummitBridge Health",
+      "evidence_quote": "p95 latency: baseline averaged 420ms, Redwood hosted config averaged 360ms — so roughly 14% improvement.",
+      "generator_answer": "The p95 latency improved by roughly 14%, dropping from 420ms on the baseline to 360ms on Redwood hosted."
+    },
+    {
+      "question_id": "gld_011",
+      "question_type": "basic",
+      "question": "For the dedicated pool customer-dedicated-32 experiencing p99 latency spikes due to idle batching, what temporary workaround did the SRE team apply to reduce max batch size?",
+      "expected_doc_ids": [
+        "dsid_d5f740f7d6dd476daecddfb118f58cca"
+      ],
+      "gold_answer": "The SRE team applied a temporary gating mechanism to limit max_batch_size to 24 on the customer-dedicated-32 pool.",
+      "answer_facts": [
+        "The SRE team applied a temporary gating mechanism.",
+        "The mechanism limited max_batch_size to 24.",
+        "This was applied to the customer-dedicated-32 pool."
+      ],
+      "source_doc_id": "dsid_d5f740f7d6dd476daecddfb118f58cca",
+      "source_type": "jira",
+      "doc_title": "Connection-level idle batching fanout causing intermittent p95/p99 timeouts under falling QPS",
+      "evidence_quote": "Added temporary gating to limit max_batch_size to 24 for affected pool.",
+      "generator_answer": "The SRE team applied a temporary gating mechanism to limit max_batch_size to 24 on the customer-dedicated-32 pool."
+    },
+    {
+      "question_id": "gld_012",
+      "question_type": "basic",
+      "question": "In the Lighthawk Systems marketplace onboarding sync, what specific p95 latency threshold and error rate limit were set for the 50-concurrency UAT run?",
+      "expected_doc_ids": [
+        "dsid_c29988bbda7f411e8cee6d10afeb43c2"
+      ],
+      "gold_answer": "The p95 latency threshold for short prompts was set to under 600ms, and the error rate was required to be under 1%.",
+      "answer_facts": [
+        "The p95 latency threshold for short prompts was set to under 600ms.",
+        "The error rate limit during the 50-concurrency run was set to under 1%."
+      ],
+      "source_doc_id": "dsid_c29988bbda7f411e8cee6d10afeb43c2",
+      "source_type": "fireflies",
+      "doc_title": "Lighthawk Systems — Marketplace onboarding ops + UAT pilot sync",
+      "evidence_quote": "we'll produce a comparison report and attach thresholds for p95 under 600ms for short prompts, and error rate under 1% during the 50-concurrency run",
+      "generator_answer": "The p95 latency threshold for short prompts was set to under 600ms, and the error rate was required to be under 1%."
+    },
+    {
+      "question_id": "gld_013",
+      "question_type": "basic",
+      "question": "According to Sasha's personal triage heuristics for serving-runtime changes, how many files does a PR need to touch for the author to be required to provide a short design note?",
+      "expected_doc_ids": [
+        "dsid_60c3a13982a44f9f9cef82343e9a94c7"
+      ],
+      "gold_answer": "6",
+      "answer_facts": [
+        "The threshold is 6 files."
+      ],
+      "source_doc_id": "dsid_60c3a13982a44f9f9cef82343e9a94c7",
+      "source_type": "google_drive",
+      "doc_title": "Triage thresholds and heuristics — review toolkit (scratch)",
+      "evidence_quote": "If edits span > 6 files and include one of {serving-runtime, platform-engineering, observability} -> request a short design note.",
+      "generator_answer": "6"
+    },
+    {
+      "question_id": "gld_014",
+      "question_type": "basic",
+      "question": "What is the default credential-throttle window configured in the cross-SDK updates to prevent concurrent refresh attempts?",
+      "expected_doc_ids": [
+        "dsid_136fc1f6acd64116b6024c411f1c965d"
+      ],
+      "gold_answer": "10 seconds",
+      "answer_facts": [
+        "The default credential-throttle window is 10 seconds."
+      ],
+      "source_doc_id": "dsid_136fc1f6acd64116b6024c411f1c965d",
+      "source_type": "github",
+      "doc_title": "compact cross-language streaming resilience + credential-throttle tuning (TS/Go/Py parity)",
+      "evidence_quote": "Cross-SDK: added credential-throttle window config (default 10s) to prevent concurrent refresh attempts for the same credential id.",
+      "generator_answer": "10 seconds"
+    },
+    {
+      "question_id": "gld_015",
+      "question_type": "basic",
+      "question": "What is the specific memory management action required by the triage checklist when OOMs are observed on quantized pods during an inference workload incident?",
+      "expected_doc_ids": [
+        "dsid_43502d773d0a48589ce539d53d7930d6"
+      ],
+      "gold_answer": "Enable mem-slim mode via a routing flag and remove larger batch sizes from the router.",
+      "answer_facts": [
+        "Enable mem-slim mode using a routing flag.",
+        "Remove larger batch sizes from the router."
+      ],
+      "source_doc_id": "dsid_43502d773d0a48589ce539d53d7930d6",
+      "source_type": "confluence",
+      "doc_title": "Oncall Triage & Communication Canvas",
+      "evidence_quote": "If OOMs observed on quantized pods: enable mem-slim mode (routing flag) and remove larger batch sizes from the router.",
+      "generator_answer": "Enable mem-slim mode via a routing flag and remove larger batch sizes from the router.",
+      "replaces_dropped": {
+        "doc_id": "dsid_d80a588dad7845489cae9d33deedf84c",
+        "reason": "drop: judge also checks the ~420ms baseline, which the question does not ask for"
+      }
+    },
+    {
+      "question_id": "gld_016",
+      "question_type": "basic",
+      "question": "According to the renewal tracker example in the QBR deck template, what is the proposed path to close for Acme Corp?",
+      "expected_doc_ids": [
+        "dsid_5207369076a14cd284be7bb63a1abba9"
+      ],
+      "gold_answer": "Dedicate pool pilot",
+      "answer_facts": [
+        "The proposed path to close for Acme Corp is a dedicated pool pilot."
+      ],
+      "source_doc_id": "dsid_5207369076a14cd284be7bb63a1abba9",
+      "source_type": "google_drive",
+      "doc_title": "Quarterly account storyline & slide samples — Standard + Enterprise",
+      "evidence_quote": "Acme Corp\t$220k\t2025-06-15\tLeah Martinez\tAmber\tLatency at scale\tDedicate pool pilot\t2025-03-04\tBudget approval",
+      "generator_answer": "Dedicate pool pilot"
+    },
+    {
+      "question_id": "gld_017",
+      "question_type": "basic",
+      "question": "In the Madrona enterprise evaluation, what are the two specific deployment options for which procurement requested a quote, and what pricing model is associated with each?",
+      "expected_doc_ids": [
+        "dsid_ced11a79a11a4e249d1645cd50ce0f4b"
+      ],
+      "gold_answer": "Option A is Private (customer VPC with Redwood control plane) using per-hour node pricing plus network egress estimates. Option B is Dedicated (reserved nodes in Madrona VPC) with a higher ARR and lower per-token cost.",
+      "answer_facts": [
+        "Option A is the Private deployment where the control plane is managed by Redwood and data plane is in the customer VPC.",
+        "Option A uses per-hour node pricing plus a network egress estimate.",
+        "Option B is the Dedicated deployment with reserved nodes inside the Madrona VPC.",
+        "Option B has a higher Annual Recurring Revenue (ARR) and lower per-token cost."
+      ],
+      "source_doc_id": "dsid_ced11a79a11a4e249d1645cd50ce0f4b",
+      "source_type": "hubspot",
+      "doc_title": "Madrona VPC Infrastructure",
+      "evidence_quote": "two options requested — (A) Private: customer VPC + Redwood control plane, per-hour node pricing + network egress estimate; (B) Dedicated: reserved nodes inside Madrona VPC (higher ARR, lower per-token).",
+      "generator_answer": "Option A is Private (customer VPC with Redwood control plane) using per-hour node pricing plus network egress estimates. Option B is Dedicated (reserved nodes in Madrona VPC) with a higher ARR and lower per-token cost."
+    },
+    {
+      "question_id": "gld_018",
+      "question_type": "basic",
+      "question": "What specific engineering fix was merged as PR #7642 to resolve the KV cache prefetch latency issue affecting VirtuDocs?",
+      "expected_doc_ids": [
+        "dsid_9447f8865d7c455b9d4478657cc85c9f"
+      ],
+      "gold_answer": "The fix makes deduplication use a stable logical prefix ID that survives shard remapping.",
+      "answer_facts": [
+        "The fix involves using a stable logical prefix ID for deduplication.",
+        "This ID must survive shard remapping."
+      ],
+      "source_doc_id": "dsid_9447f8865d7c455b9d4478657cc85c9f",
+      "source_type": "jira",
+      "doc_title": "Intermittent prefetch race in KV prefix layer causing high p99 latency and timeouts for repeat prompts",
+      "evidence_quote": "Engineering created PR #7642 to make deduplication use a stable logical prefix id that survives remapping and added additional unit/integration tests.",
+      "generator_answer": "The fix makes deduplication use a stable logical prefix ID that survives shard remapping."
+    },
+    {
+      "question_id": "gld_019",
+      "question_type": "basic",
+      "question": "What is the target capacity reuse rate for eligible GPU bursts planned to be achieved by Q4 2026 in the LLM serving platform roadmap?",
+      "expected_doc_ids": [
+        "dsid_f2aae5a1d9664f46b3f95ef45a2bf494"
+      ],
+      "gold_answer": ">= 20%",
+      "answer_facts": [
+        "The target capacity reuse rate is greater than or equal to 20%."
+      ],
+      "source_doc_id": "dsid_f2aae5a1d9664f46b3f95ef45a2bf494",
+      "source_type": "confluence",
+      "doc_title": "Capacity reuse and hotset coalescing roadmap",
+      "evidence_quote": "Achieve >= 20% capacity reuse rate for eligible bursts by Q4 2026.",
+      "generator_answer": ">= 20%"
+    },
+    {
+      "question_id": "gld_020",
+      "question_type": "basic",
+      "question": "For the mid-market SaaS customer evaluating a migration to Redwood Dedicated infrastructure, what was the specific p95 latency target established for the agent-assist chat function during their January discovery call?",
+      "expected_doc_ids": [
+        "dsid_2a84fcb0d59b4f2880e0e76ee9112791"
+      ],
+      "gold_answer": "The target was for chat token-latency p95 to be less than 120ms.",
+      "answer_facts": [
+        "The target was for chat token-latency p95 to be less than 120ms."
+      ],
+      "source_doc_id": "dsid_2a84fcb0d59b4f2880e0e76ee9112791",
+      "source_type": "hubspot",
+      "doc_title": "Retainly Labs",
+      "evidence_quote": "established targets: chat token-latency p95 <120ms",
+      "generator_answer": "The target was for chat token-latency p95 to be less than 120ms."
+    },
+    {
+      "question_id": "gld_021",
+      "question_type": "semantic",
+      "question": "For the upcoming webinar follow-up email test aimed at increasing demo bookings, what is the target number of recipients planned for each specific audience group in each test variant?",
+      "expected_doc_ids": [
+        "dsid_f330eadce9924c56ba9f7eb289bb37fb"
+      ],
+      "gold_answer": "The target is approximately 2,000 users per segment per arm.",
+      "answer_facts": [
+        "The target sample size is approximately 2,000 users.",
+        "This target applies to each specific audience segment."
+      ],
+      "source_doc_id": "dsid_f330eadce9924c56ba9f7eb289bb37fb",
+      "source_type": "slack",
+      "doc_title": "marketing",
+      "evidence_quote": "Targeting ~2k users per segment per arm (so ~12k sends total).",
+      "generator_answer": "The target is approximately 2,000 users per segment per arm."
+    },
+    {
+      "question_id": "gld_022",
+      "question_type": "semantic",
+      "question": "A client for our search service recently updated their integration library and now reports that a small fraction of queries return anomalously high relevance scores and doubled processing times; the investigation found that the new format sends tiny, non-zero filler numbers at the end of the data which trigger a slow, unstable calculation path; what specific temporary fix was deployed to the server to stop these incorrect scores and slow down performance until a permanent library update is ready?",
+      "expected_doc_ids": [
+        "dsid_5ff47f3157204b959cb7c6f1f6842349"
+      ],
+      "gold_answer": "A canary sanitizer was deployed on the embedding service in us-east that clamps subnormal values to 0.0 before normalization and logs occurrences.",
+      "answer_facts": [
+        "A canary sanitizer was deployed.",
+        "The deployment was specifically in the us-east region.",
+        "The fix clamps subnormal values to 0.0.",
+        "The clamping happens before the normalization step.",
+        "The fix also logs occurrences of these values."
+      ],
+      "source_doc_id": "dsid_5ff47f3157204b959cb7c6f1f6842349",
+      "source_type": "jira",
+      "doc_title": "Embedding payload contains trailing padding tokens causing sporadic rerank score inflation and elevated latency",
+      "evidence_quote": "Temporary mitigation: server side validation will detect subnormal values and run a fast sanitizer to clamp denormals to 0.0 before normalization.",
+      "generator_answer": "A canary sanitizer was deployed on the embedding service in us-east that clamps subnormal values to 0.0 before normalization and logs occurrences."
+    },
+    {
+      "question_id": "gld_023",
+      "question_type": "semantic",
+      "question": "During a production incident where model inference latency exceeds SLOs, if the issue persists for 15 minutes and initial containment fails, which specific team or role must the incident commander escalate to for deeper kernel-level investigation?",
+      "expected_doc_ids": [
+        "dsid_f59340dbc18e4e3d91277d353d630a1c"
+      ],
+      "gold_answer": "Platform SRE",
+      "answer_facts": [
+        "The escalation occurs after 15 minutes if the issue persists.",
+        "The target of the escalation is the Platform SRE."
+      ],
+      "source_doc_id": "dsid_f59340dbc18e4e3d91277d353d630a1c",
+      "source_type": "confluence",
+      "doc_title": "Incident lifecycle orchestration and notification templates",
+      "evidence_quote": "If unchanged after 15 minutes, escalate to Platform SRE for kernel-level investigation.",
+      "generator_answer": "Platform SRE"
+    },
+    {
+      "question_id": "gld_024",
+      "question_type": "semantic",
+      "question": "For the Japanese and Chinese translation service version currently under onboard CI testing, what is the immediate operational mitigation strategy if the quantized model exhibits character dropping due to punctuation handling errors?",
+      "expected_doc_ids": [
+        "dsid_0831ad9ad4c845d598f1f7f4d6bcc253"
+      ],
+      "gold_answer": "Route Japanese and Chinese traffic back to the float32 (fp32) version of the nadeshiko-v1 model and mark the quantized q5-int4 build as quarantined until the root cause is identified.",
+      "answer_facts": [
+        "Japanese and Chinese traffic should be routed to the nadeshiko-v1 fp32 model.",
+        "The q5-int4 build must be marked as quarantined."
+      ],
+      "source_doc_id": "dsid_0831ad9ad4c845d598f1f7f4d6bcc253",
+      "source_type": "slack",
+      "doc_title": "eng-ml",
+      "evidence_quote": "immediate mitigation: roll ja/zh traffic to nadeshiko-v1 fp32 for now, and mark q5-int4 build quarantined until bisect.",
+      "generator_answer": "Route Japanese and Chinese traffic back to the float32 (fp32) version of the nadeshiko-v1 model and mark the quantized q5-int4 build as quarantined until the root cause is identified."
+    },
+    {
+      "question_id": "gld_025",
+      "question_type": "semantic",
+      "question": "For the telecommunications client that is prioritizing secure data handling for roaming users in Europe, what specific legal and financial items are currently preventing the finalization of the purchase agreement and start of the proof of concept?",
+      "expected_doc_ids": [
+        "dsid_5bf68e15d69f4d73847d83cb4f178650"
+      ],
+      "gold_answer": "The primary blockers are confirming the scope of EU data residency for roaming users, Finance needing a cost model per QPS to compare reserved versus burst usage, and Legal requiring approval on SLA penalties and uptime metrics.",
+      "answer_facts": [
+        "Confirming the scoping of EU data residency for roaming users is a blocker.",
+        "Finance requires a cost-per-QPS model distinguishing between reserved and burst capacity.",
+        "Legal must approve the SLA penalties and uptime metrics."
+      ],
+      "source_doc_id": "dsid_5bf68e15d69f4d73847d83cb4f178650",
+      "source_type": "hubspot",
+      "doc_title": "Polaris Telecom Networks",
+      "evidence_quote": "Confirm EU data residency scoping for roaming users; Finance needs cost-per-QPS model for reserved vs burst; Legal to approve SLA penalties and uptime metrics",
+      "generator_answer": "The primary blockers are confirming the scope of EU data residency for roaming users, Finance needing a cost model per QPS to compare reserved versus burst usage, and Legal requiring approval on SLA penalties and uptime metrics.",
+      "replaces_dropped": {
+        "doc_id": "dsid_8bee5f2c68b849b1b58dcb8c6b1f5e1d",
+        "reason": "drop: SLA part ambiguous; doc gives a 24h within-band time-to-offer target, answer says no SLA"
+      }
+    },
+    {
+      "question_id": "gld_026",
+      "question_type": "semantic",
+      "question": "In the tenant cost optimization automation, what is the specific time-to-live duration assigned to the special credentials used for checking warm pool availability in our private setups?",
+      "expected_doc_ids": [
+        "dsid_3993ec711efc4d8f9beaa22d07a2c512"
+      ],
+      "gold_answer": "15 minutes",
+      "answer_facts": [
+        "The ephemeral probe tokens used for warm probes have a TTL of 15 minutes."
+      ],
+      "source_doc_id": "dsid_3993ec711efc4d8f9beaa22d07a2c512",
+      "source_type": "github",
+      "doc_title": "Introduce cost-shepherd: tenant hibernation windows, prefill safety-net, and quant-fallback profiles",
+      "evidence_quote": "Implemented ephemeral probe tokens (15m TTL) and added operator notes to docs/ops/hybrid-quant-fallback.md.",
+      "generator_answer": "15 minutes"
+    },
+    {
+      "question_id": "gld_027",
+      "question_type": "semantic",
+      "question": "In the model candidate acceptance battery for our support triage pipelines, what is the maximum allowed rate of false factual assertions in factual-check scenarios before a model is flagged for failure?",
+      "expected_doc_ids": [
+        "dsid_4be44d22a0544b63a7008142b9663084"
+      ],
+      "gold_answer": "The model is flagged if the false-assertion-rate exceeds 2% on factual-checks.",
+      "answer_facts": [
+        "The threshold applies to factual-check scenarios.",
+        "The metric is the false-assertion-rate (FAR).",
+        "The maximum allowed rate before flagging is 2%."
+      ],
+      "source_doc_id": "dsid_4be44d22a0544b63a7008142b9663084",
+      "source_type": "google_drive",
+      "doc_title": "Veracity & Tone Scenario Catalogue for CS Onboarding",
+      "evidence_quote": "Thresholds: flag model if false-assertion-rate > 2% on factual-checks or if tone-failure rate > 10% for escalation-critical scenarios.",
+      "generator_answer": "The model is flagged if the false-assertion-rate exceeds 2% on factual-checks."
+    },
+    {
+      "question_id": "gld_028",
+      "question_type": "semantic",
+      "question": "For the internal tooling that helps operators prove data residency to auditors, what specific files must be included in the downloadable proof package, and what is the agreed filename extension for the final archive?",
+      "expected_doc_ids": [
+        "dsid_843157d3be7f484d85c298d1b4060814"
+      ],
+      "gold_answer": "The proof package must include a policy manifest, a time-windowed routing log with hashed identifiers, retention TTL metadata per route, a KMS-wrapped envelope, and a human-readable summary. The final archive is a zip file named with the extension .zip, specifically following the format residency-evidence.v1.zip which contains manifest.json, logs.ndjson, summary.pdf, and signatures.txt.",
+      "answer_facts": [
+        "The evidence bundle must include a policy manifest.",
+        "The evidence bundle must include a time-windowed routing log with hashed identifiers.",
+        "The evidence bundle must include retention TTL metadata per-route.",
+        "The evidence bundle must include a KMS-wrapped envelope.",
+        "The evidence bundle must include a human-readable summary.",
+        "The agreed format is residency-evidence.v1.zip containing manifest.json, logs.ndjson, summary.pdf, and signatures.txt."
+      ],
+      "source_doc_id": "dsid_843157d3be7f484d85c298d1b4060814",
+      "source_type": "linear",
+      "doc_title": "Tenant region fidelity guard and automated evidence builder",
+      "evidence_quote": "Agreed format: residency-evidence.v1.zip containing manifest.json, logs.ndjson, summary.pdf, and signatures.txt.",
+      "generator_answer": "The proof package must include a policy manifest, a time-windowed routing log with hashed identifiers, retention TTL metadata per route, a KMS-wrapped envelope, and a human-readable summary. The final archive is a zip file named with the extension .zip, specifically following the format residency-evidence.v1.zip which contains manifest.json, logs.ndjson, summary.pdf, and signatures.txt."
+    },
+    {
+      "question_id": "gld_029",
+      "question_type": "semantic",
+      "question": "In the benchmark comparison for the Atlanticore pilot, when using the medium-sized quantized model variant for 512-token workloads with caching enabled, what was the approximate reduction in median latency compared to the current vendor's baseline?",
+      "expected_doc_ids": [
+        "dsid_b77e772802ca47989cf71d215da1f1cd"
+      ],
+      "gold_answer": "Approximately 18-20% (specifically, median latency dropped from 410ms to 335ms, which is an 18% improvement).",
+      "answer_facts": [
+        "The median latency improved by approximately 18%.",
+        "The baseline vendor's median latency was 410ms.",
+        "The Redwood quantized run's median latency was 335ms."
+      ],
+      "source_doc_id": "dsid_b77e772802ca47989cf71d215da1f1cd",
+      "source_type": "fireflies",
+      "doc_title": "Pilot pulse: bench compare vs baseline - Atlanticore",
+      "evidence_quote": "p50 for 512-token workload: baseline vendor = 410ms, redwood quantized run = 335ms median — so about 18% improvement.",
+      "generator_answer": "Approximately 18-20% (specifically, median latency dropped from 410ms to 335ms, which is an 18% improvement)."
+    },
+    {
+      "question_id": "gld_030",
+      "question_type": "semantic",
+      "question": "For the Springboard Success pilot on the Redwood hosted platform, what is the internal budget threshold for inference spend and the specific performance target for the time from request initiation to the first token, as defined by their product leadership?",
+      "expected_doc_ids": [
+        "dsid_ee3bf3c744744a8dad26358b53d8e82e"
+      ],
+      "gold_answer": "The cost must be below their internal budget, and the end-to-end latency from request to first token must be under 350 milliseconds with 95th percentile accuracy.",
+      "answer_facts": [
+        "The cost constraint is that it must be below the customer's internal budget.",
+        "The performance target for the 95th percentile is under 350 milliseconds.",
+        "The latency measurement is defined as end-to-end from request to first token."
+      ],
+      "source_doc_id": "dsid_ee3bf3c744744a8dad26358b53d8e82e",
+      "source_type": "fireflies",
+      "doc_title": "Springboard Success — Implementation Accelerator Onboarding",
+      "evidence_quote": "goal is end‑to‑end feature demo with 95th percentile latency under 350ms for short queries, and cost below our internal budget.",
+      "generator_answer": "The cost must be below their internal budget, and the end-to-end latency from request to first token must be under 350 milliseconds with 95th percentile accuracy."
+    },
+    {
+      "question_id": "gld_031",
+      "question_type": "semantic",
+      "question": "In the new scheduling policy for mixed chat and long-context inference workloads, how does the system handle long-running, memory-intensive requests to prevent them from monopolizing capacity, and what specific mechanism ensures this approach does not cause additional cache evictions?",
+      "expected_doc_ids": [
+        "dsid_c4bd1e4b02e247fe906678adff581ff9"
+      ],
+      "gold_answer": "The system uses a 'starvation sentinel' that assigns a soft, non-destructive tag to long-running KV-heavy requests, influencing their admission probability into later time slices rather than triggering eviction. This allows the score to decay over time as progress is made, preserving fairness without causing extra cache churn.",
+      "answer_facts": [
+        "The system applies a 'starvation sentinel' or soft marker to long-running, KV-heavy requests.",
+        "This mechanism influences admission probability by deprioritizing these requests into later intervals rather than forcing immediate eviction.",
+        "The sentinel score is recorded as a soft tag on admission metadata, which prevents it from acting as a hard eviction signal.",
+        "As a result, no extra cache churn is introduced despite the deprioritization."
+      ],
+      "source_doc_id": "dsid_c4bd1e4b02e247fe906678adff581ff9",
+      "source_type": "github",
+      "doc_title": "Intervalized KV slice throttle with starvation sentinel for continuous batcher",
+      "evidence_quote": "Sentinel score is recorded as a soft tag on admission metadata and is used by the admission sampler rather than being an eviction signal, so no extra cache churn is introduced.",
+      "generator_answer": "The system uses a 'starvation sentinel' that assigns a soft, non-destructive tag to long-running KV-heavy requests, influencing their admission probability into later time slices rather than triggering eviction. This allows the score to decay over time as progress is made, preserving fairness without causing extra cache churn."
+    },
+    {
+      "question_id": "gld_032",
+      "question_type": "semantic",
+      "question": "When customers on the dedicated tier experience latency spikes because the router performs a synchronous check against the registry for every request containing a tool URL, what was the immediate workaround provided before the permanent code fix was deployed?",
+      "expected_doc_ids": [
+        "dsid_2ee0934d29bb49f7ae87c3ce58a96c6e"
+      ],
+      "gold_answer": "Customers could disable the dynamic negotiation by setting the router feature flag 'dynamic_tool_negotiation' to false, or they could include the tool_schema directly in the request payload to bypass the negotiation step.",
+      "answer_facts": [
+        "The workaround involves disabling the dynamic negotiation feature flag in the router.",
+        "An alternative immediate relief method is to include the tool schema directly in the request payload."
+      ],
+      "source_doc_id": "dsid_2ee0934d29bb49f7ae87c3ce58a96c6e",
+      "source_type": "jira",
+      "doc_title": "Dynamic tool discovery (capability negotiation) added per-request roundtrips causing end-to-end latency spikes and timeouts",
+      "evidence_quote": "Workaround: For immediate relief customers can disable dynamic negotiation via router feature flag 'dynamic_tool_negotiation=false' or include tool_schema in request payload to avoid negotiation.",
+      "generator_answer": "Customers could disable the dynamic negotiation by setting the router feature flag 'dynamic_tool_negotiation' to false, or they could include the tool_schema directly in the request payload to bypass the negotiation step."
+    },
+    {
+      "question_id": "gld_033",
+      "question_type": "semantic",
+      "question": "For the tail-latency improvement project targeting mixed workloads, the PM review flagged that the proactive benchmarking mechanism might increase GPU load; what were the specific rate limiting and memory pressure constraints agreed upon to manage this?",
+      "expected_doc_ids": [
+        "dsid_4264e86b96fb4b28b487ebf2a399d77d"
+      ],
+      "gold_answer": "The agreed constraints limit the probes to a maximum of 2 per GPU per second and require aggressive backoff when GPU memory pressure exceeds 0.7.",
+      "answer_facts": [
+        "There is a limit of max 2 probes per GPU per second.",
+        "Aggressive backoff is required when memory pressure is greater than 0.7."
+      ],
+      "source_doc_id": "dsid_4264e86b96fb4b28b487ebf2a399d77d",
+      "source_type": "linear",
+      "doc_title": "Adaptive Prefill Thresholder and Kernel Scout to reduce tail latency",
+      "evidence_quote": "asked for a limit of max 2 probes per GPU per second and aggressive backoff when mem_pressure > 0.7",
+      "generator_answer": "The agreed constraints limit the probes to a maximum of 2 per GPU per second and require aggressive backoff when GPU memory pressure exceeds 0.7."
+    },
+    {
+      "question_id": "gld_034",
+      "question_type": "semantic",
+      "question": "When we route inference traffic to a cheaper or smaller model variant to manage costs, how long are the specific routing decisions and scores required to be kept in our ledger so that engineers can later reconcile the charges?",
+      "expected_doc_ids": [
+        "dsid_774aa71cd1de43c79afe76fbb6e51758"
+      ],
+      "gold_answer": "Routing decisions and scores must be persisted in the routing ledger for 30 days.",
+      "answer_facts": [
+        "Routing decisions and scores are stored in a ledger.",
+        "The retention period for these ledger entries is 30 days."
+      ],
+      "source_doc_id": "dsid_774aa71cd1de43c79afe76fbb6e51758",
+      "source_type": "confluence",
+      "doc_title": "Edge Rate Shaping and Deferred Model Routing Guide",
+      "evidence_quote": "Routing decisions and scores are persisted to the routing ledger for 30 days.",
+      "generator_answer": "Routing decisions and scores must be persisted in the routing ledger for 30 days."
+    },
+    {
+      "question_id": "gld_035",
+      "question_type": "semantic",
+      "question": "In the plan for measuring how much signal we lose when drastically reducing the volume of trace data we keep, what are the specific fractions of trace samples tested and the two main criteria that must be met for the experiment to be considered a success?",
+      "expected_doc_ids": [
+        "dsid_11f6d7e92f5b4ded98ce524527926bea"
+      ],
+      "gold_answer": "The specific fractions are 0.01, 0.05, 0.1, 0.25, and 0.5. The success criteria are that 95% of high-severity incidents have at least one trace at a sample rate of 0.1, and that query cost increases by less than 25% compared to the baseline.",
+      "answer_facts": [
+        "The sample rates swept are 0.01, 0.05, 0.1, 0.25, and 0.5.",
+        "95% of high-severity incidents must have at least one trace at a sample rate of 0.1.",
+        "Query cost increases must be less than 25% versus the baseline."
+      ],
+      "source_doc_id": "dsid_11f6d7e92f5b4ded98ce524527926bea",
+      "source_type": "google_drive",
+      "doc_title": "Signal surface notation and sampling experiments",
+      "evidence_quote": "Sweep sample_rate = [0.01, 0.05, 0.1, 0.25, 0.5]",
+      "generator_answer": "The specific fractions are 0.01, 0.05, 0.1, 0.25, and 0.5. The success criteria are that 95% of high-severity incidents have at least one trace at a sample rate of 0.1, and that query cost increases by less than 25% compared to the baseline."
+    },
+    {
+      "question_id": "gld_036",
+      "question_type": "semantic",
+      "question": "Regarding the upcoming technical preview session for ClearHealth's patient triage use case that is scheduled for the second week of November 2026, what specific data handling approach did the vendor confirm to the client? The client had previously expressed a preference for using a specific type of data derived from their own systems rather than generated data.",
+      "expected_doc_ids": [
+        "dsid_e97e5496d43b4450ab90aa81443025cb"
+      ],
+      "gold_answer": "The vendor (Redwood) confirmed that they will use a hashed subset of the client's (ClearHealth's) dataset for the technical preview, unless the client prefers synthetic data.",
+      "answer_facts": [
+        "The vendor confirmed the use of a hashed subset of the client's dataset for the preview.",
+        "The vendor offered to switch to synthetic data if the client prefers.",
+        "The confirmation was sent for the technical preview scheduled for November 16, 2026."
+      ],
+      "source_doc_id": "dsid_e97e5496d43b4450ab90aa81443025cb",
+      "source_type": "gmail",
+      "doc_title": "Technical preview: propose times & calendar handoff",
+      "evidence_quote": "We will use a hashed subset of your dataset for the preview unless you prefer synthetic data",
+      "generator_answer": "The vendor (Redwood) confirmed that they will use a hashed subset of the client's (ClearHealth's) dataset for the technical preview, unless the client prefers synthetic data."
+    },
+    {
+      "question_id": "gld_037",
+      "question_type": "semantic",
+      "question": "In the new identity lifecycle system that handles SSO user and group synchronization, what is the target number for manual reconciliation support tickets for single sign-on customers, and what maximum percentage of daily operations should remain in the failed operations log after two weeks of the new deployment?",
+      "expected_doc_ids": [
+        "dsid_e5405b95d4d344e4a39183a332ae7860"
+      ],
+      "gold_answer": "The goal is to reduce manual reconciliation tickets by 70% for SSO customers, and the failed operations log size should be kept at or below 0.5% of daily operations after two weeks.",
+      "answer_facts": [
+        "Manual reconciliation tickets for SSO customers should be reduced by 70%.",
+        "The size of the failed operations log (DLQ) must be no more than 0.5% of daily operations after two weeks."
+      ],
+      "source_doc_id": "dsid_e5405b95d4d344e4a39183a332ae7860",
+      "source_type": "linear",
+      "doc_title": "SCIM: resilient user & group lifecycle orchestration with admin recovery flows",
+      "evidence_quote": "reduce manual reconcile tickets by 70% for SSO customers, 99th-pct provisioning latency under new backoff SLO for successful reps, DLQ size <= 0.5% of daily ops after 2 weeks",
+      "generator_answer": "The goal is to reduce manual reconciliation tickets by 70% for SSO customers, and the failed operations log size should be kept at or below 0.5% of daily operations after two weeks."
+    },
+    {
+      "question_id": "gld_038",
+      "question_type": "semantic",
+      "question": "In our internal support console, when an administrator approves a runbook elevation request and the system generates a single-use credential, if the user's identity provider session refreshes during that process, the request gets stuck in a frozen state that prevents reopening; what is the specific short-term operational method oncall engineers should use to bypass this blockage during active incidents?",
+      "expected_doc_ids": [
+        "dsid_076f216d4194432d81d9407b1ff17484"
+      ],
+      "gold_answer": "Escalate in #support and perform Slack-based approvals with a manual audit entry.",
+      "answer_facts": [
+        "Oncall engineers should escalate in the #support channel.",
+        "Approvals should be performed via Slack.",
+        "A manual audit entry must be created to document the approval."
+      ],
+      "source_doc_id": "dsid_076f216d4194432d81d9407b1ff17484",
+      "source_type": "jira",
+      "doc_title": "Approval request becomes irrecoverably locked when Okta session rotates during one-time approval token issuance",
+      "evidence_quote": "For active incidents, escalate in #support and perform Slack-based approvals with a manual audit entry until fix lands.",
+      "generator_answer": "Escalate in #support and perform Slack-based approvals with a manual audit entry."
+    },
+    {
+      "question_id": "gld_039",
+      "question_type": "semantic",
+      "question": "When the automated infrastructure pipeline fails to set session tags during role assumption due to new organizational SCPs, what temporary exception structure did Security team approve to allow critical cluster deployments to proceed immediately?",
+      "expected_doc_ids": [
+        "dsid_92006c1afee24b5a8d2e36b6edc546a7"
+      ],
+      "gold_answer": "A temporary, time-bound exception for 48 hours was approved.",
+      "answer_facts": [
+        "The exception is temporary.",
+        "The duration of the exception is 48 hours."
+      ],
+      "source_doc_id": "dsid_92006c1afee24b5a8d2e36b6edc546a7",
+      "source_type": "jira",
+      "doc_title": "IAM deny on sts:TagSession prevents analytics-ingest-role exchange, blocking dedicated training cluster provisioning",
+      "evidence_quote": "Security approved a temporary, timebound exception for 48 hours to unblock urgent provisioning while we deploy the scoped policy.",
+      "generator_answer": "A temporary, time-bound exception for 48 hours was approved."
+    },
+    {
+      "question_id": "gld_040",
+      "question_type": "semantic",
+      "question": "For the opportunity with the automation testing client seeking to cut support agent handling time, what is the immediate operational status of the deal and who is the internal champion driving the initiative?",
+      "expected_doc_ids": [
+        "dsid_07769a166e224bd4b22664309fb57fcb"
+      ],
+      "gold_answer": "The deal is paused indefinitely due to a company-wide hiring and budget freeze, and the internal champion is Sophie Ramirez, Head of Platform.",
+      "answer_facts": [
+        "The project status is paused indefinitely.",
+        "The pause is caused by a company-wide hiring and budget freeze.",
+        "The internal champion is Sophie Ramirez.",
+        "Sophie Ramirez holds the title of Head of Platform."
+      ],
+      "source_doc_id": "dsid_07769a166e224bd4b22664309fb57fcb",
+      "source_type": "hubspot",
+      "doc_title": "Northpoint Automation Labs",
+      "evidence_quote": "confirmed project paused indefinitely due to company-wide hiring + budget freeze",
+      "generator_answer": "The deal is paused indefinitely due to a company-wide hiring and budget freeze, and the internal champion is Sophie Ramirez, Head of Platform."
+    },
+    {
+      "question_id": "gld_041",
+      "question_type": "intra_document_reasoning",
+      "question": "For the financial telemetry client using Okta, what is the difference in key management control between the Dedicated and Private deployment models, and how does this affect where the plaintext keys reside?",
+      "expected_doc_ids": [
+        "dsid_0ccf51ed46bf4b969a9a77dd1989c27d"
+      ],
+      "gold_answer": "In the Dedicated model, the customer grants the vendor role-based access to their KMS to perform envelope unwrapping, whereas in the Private model, the KMS is kept entirely within the customer's account and the vendor agent runs in the customer's VPC, ensuring plaintext keys never leave the customer's environment.",
+      "answer_facts": [
+        "For the Dedicated deployment model, the customer must grant the vendor role-based access to their KMS to perform envelope unwrapping.",
+        "For the Private deployment model, the KMS is kept entirely in the customer's account.",
+        "In the Private model, the vendor runs the agent in the customer's VPC so that plaintext keys never leave the customer's account."
+      ],
+      "source_doc_id": "dsid_0ccf51ed46bf4b969a9a77dd1989c27d",
+      "source_type": "fireflies",
+      "doc_title": "Vela Labs security sift & hosting intake",
+      "evidence_quote": "You can grant Redwood role-based access to perform the envelope unwrap, or with Private you can keep KMS entirely in your account and we run the agent in your VPC so the plaintext never leaves.",
+      "generator_answer": "In the Dedicated model, the customer grants the vendor role-based access to their KMS to perform envelope unwrapping, whereas in the Private model, the KMS is kept entirely within the customer's account and the vendor agent runs in the customer's VPC, ensuring plaintext keys never leave the customer's environment."
+    },
+    {
+      "question_id": "gld_042",
+      "question_type": "intra_document_reasoning",
+      "question": "In the runtime architect interview guide, what is the expected p95 latency target for short-chat models when serving 10k rps, and what specific metric is expected to be checked during p95 jumps for a single model?",
+      "expected_doc_ids": [
+        "dsid_bb119bb2dcab4ae098996b49ce810faf"
+      ],
+      "gold_answer": "The target p95 latency is under 300ms, and KV cache metrics are expected to be part of the debug checklist.",
+      "answer_facts": [
+        "The target p95 latency is under 300ms.",
+        "KV cache metrics are expected to be checked during p95 jumps."
+      ],
+      "source_doc_id": "dsid_bb119bb2dcab4ae098996b49ce810faf",
+      "source_type": "google_drive",
+      "doc_title": "Candidate heuristics and question bank — Runtime Architect",
+      "evidence_quote": "Design an inference stack that serves 10k rps across 3 regions with p95 < 300ms for short-chat models.",
+      "generator_answer": "The target p95 latency is under 300ms, and KV cache metrics are expected to be part of the debug checklist."
+    },
+    {
+      "question_id": "gld_043",
+      "question_type": "intra_document_reasoning",
+      "question": "During the March 2026 API gateway 5xx incident for the FinQuick tenant, what was the specific NVML driver error observed in runtime pods, and which recent hotpatch was identified as a potential regression contributing to the issue?",
+      "expected_doc_ids": [
+        "dsid_e36b2822cc65497a999c960251e407da"
+      ],
+      "gold_answer": "The runtime pods experienced NVML GPU driver resets due to GPU page faults, and the regression was attributed to a prefetch cancellation hotpatch applied on March 8, 2026.",
+      "answer_facts": [
+        "The runtime pods entered CrashLoopBackOff or showed backlogs due to NVML GPU driver resets.",
+        "The cause of the driver resets was identified as GPU page faults.",
+        "The contributing regression was a recent hotpatch in the prefetch cancellation logic.",
+        "The specific hotpatch in question was applied on 2026-03-08."
+      ],
+      "source_doc_id": "dsid_e36b2822cc65497a999c960251e407da",
+      "source_type": "jira",
+      "doc_title": "API gateway 5xx wave caused by downstream fanout slowdown and runtime backlog",
+      "evidence_quote": "runtime-pod/k8s: 2026-03-10T09:19:11Z [nvml] GPU driver reset detected (reason: GPU page fault), pid=24321, container=runtime-v2",
+      "generator_answer": "The runtime pods experienced NVML GPU driver resets due to GPU page faults, and the regression was attributed to a prefetch cancellation hotpatch applied on March 8, 2026."
+    },
+    {
+      "question_id": "gld_044",
+      "question_type": "intra_document_reasoning",
+      "question": "In the GPU fleet incident involving hosts gpn-704, gpn-705, and gpn-712, what was the specific driver version running on the affected nodes, and what was the recommended last-known-good version for a potential rollback if resets continued?",
+      "expected_doc_ids": [
+        "dsid_327898f3fe7e48118fdd4be07ec2711d"
+      ],
+      "gold_answer": "The affected hosts were running driver version 540.80, and the recommended rollback target was version 535.54.",
+      "answer_facts": [
+        "The driver version running on the affected hosts was 540.80.",
+        "The recommended last-known-good driver version for rollback was 535.54."
+      ],
+      "source_doc_id": "dsid_327898f3fe7e48118fdd4be07ec2711d",
+      "source_type": "slack",
+      "doc_title": "2768454321",
+      "evidence_quote": "driver version 540.80 on these hosts",
+      "generator_answer": "The affected hosts were running driver version 540.80, and the recommended rollback target was version 535.54."
+    },
+    {
+      "question_id": "gld_045",
+      "question_type": "intra_document_reasoning",
+      "question": "In the us-west-2 model-runner incident triggered by version v2.14.3, which specific configuration change was applied as a hotfix to address the uncontrolled KV cache growth, and what assignment was given to Tanya regarding the code fix?",
+      "expected_doc_ids": [
+        "dsid_66228aa91d8643ffb8b866f8efad174e"
+      ],
+      "gold_answer": "The configuration change was setting the model-runner KV cache eviction policy to 'lru-strict'. Tanya was assigned to open a PR to revert the allocation change and write unit tests.",
+      "answer_facts": [
+        "The hotfix config change was setting model-runner.kv_cache.eviction to lru-strict",
+        "Tanya was assigned to create a PR reverting the allocation change and adding unit tests"
+      ],
+      "source_doc_id": "dsid_66228aa91d8643ffb8b866f8efad174e",
+      "source_type": "slack",
+      "doc_title": "incidents",
+      "evidence_quote": "raj: applying config change now: ... $ confctl set model-runner.kv_cache.eviction lru-strict --region us-west-2",
+      "generator_answer": "The configuration change was setting the model-runner KV cache eviction policy to 'lru-strict'. Tanya was assigned to open a PR to revert the allocation change and write unit tests."
+    },
+    {
+      "question_id": "gld_046",
+      "question_type": "intra_document_reasoning",
+      "question": "According to the telemetry runbook, if a post-merge canary failure is caused by sampling or cardinality issues leading to a cost spike, what specific environment variable and value should be set in the runtime to enable the rate-limiting fallback, and who is the primary owner of the TGS process?",
+      "expected_doc_ids": [
+        "dsid_d08e71c8f9304f65a45176aec24a8a8b"
+      ],
+      "gold_answer": "To mitigate the cost spike, the environment variable REDWOOD_TELEMETRY_SAMPLER should be set to 0.01. The primary owner of the process is the DevX Observability team.",
+      "answer_facts": [
+        "The environment variable to set is REDWOOD_TELEMETRY_SAMPLER.",
+        "The value to assign to the variable is 0.01.",
+        "The primary owner is DevX Observability."
+      ],
+      "source_doc_id": "dsid_d08e71c8f9304f65a45176aec24a8a8b",
+      "source_type": "confluence",
+      "doc_title": "Telemetry Golden Set and Lint Runbook for SDKs",
+      "evidence_quote": "If sampling or cardinality causes cost spike, enable rate-limiting fallback in the runtime: export REDWOOD_TELEMETRY_SAMPLER=0.01 and roll a hotfix.",
+      "generator_answer": "To mitigate the cost spike, the environment variable REDWOOD_TELEMETRY_SAMPLER should be set to 0.01. The primary owner of the process is the DevX Observability team."
+    },
+    {
+      "question_id": "gld_047",
+      "question_type": "intra_document_reasoning",
+      "question": "What specific schema version field was added to the audit payload to address backward compatibility concerns, and what was the reported maximum latency impact on typical token sizes due to the new region-affinity hints?",
+      "expected_doc_ids": [
+        "dsid_589d9656f23c4bcab09f67dd623fab2f"
+      ],
+      "gold_answer": "The audit payload includes the field 'schema_version: v2', and the latency impact was reported to be less than 0.5% for typical token sizes.",
+      "answer_facts": [
+        "The audit payload includes the field 'schema_version: v2'.",
+        "The latency impact for typical token sizes is less than 0.5%."
+      ],
+      "source_doc_id": "dsid_589d9656f23c4bcab09f67dd623fab2f",
+      "source_type": "github",
+      "doc_title": "kms-region-affinity-and-audit-forwarding-middleware",
+      "evidence_quote": "Added `schema_version: v2` to the audit payload and a compatibility shim in the sink client.",
+      "generator_answer": "The audit payload includes the field 'schema_version: v2', and the latency impact was reported to be less than 0.5% for typical token sizes."
+    },
+    {
+      "question_id": "gld_048",
+      "question_type": "intra_document_reasoning",
+      "question": "What specific infrastructure change made in the previous week increased the likelihood of the race condition that caused the duplicate completions for TritonShip, and what is the scheduled permanent fix deployed to the multiplexer to address this underlying issue?",
+      "expected_doc_ids": [
+        "dsid_83bc0f3a16c34f9bb30b13fe69fea965"
+      ],
+      "gold_answer": "The reduction of the route-cache-ttl from 60 seconds to 10 seconds in the previous week's canary increased the refresh frequency, creating the race condition. The permanent fix involves a multiplexer patch (v3.15.0) that implements atomic route refresh and per-request dedupe keys.",
+      "answer_facts": [
+        "The route-cache-ttl was reduced from 60s to 10s in the previous week's canary.",
+        "This reduction increased the opportunity for the race condition under load.",
+        "The permanent fix is a multiplexer patch (v3.15.0) implementing atomic route refresh.",
+        "The permanent fix also adds per-request dedupe keys to prevent duplication."
+      ],
+      "source_doc_id": "dsid_83bc0f3a16c34f9bb30b13fe69fea965",
+      "source_type": "jira",
+      "doc_title": "TritonShip production: heartbeat fanout storm caused duplicate completions, invoice exposure, and urgent customer escalation",
+      "evidence_quote": "Related config change: route-cache-ttl reduced from 60s to 10s in last week's canary (INT-55890).",
+      "generator_answer": "The reduction of the route-cache-ttl from 60 seconds to 10 seconds in the previous week's canary increased the refresh frequency, creating the race condition. The permanent fix involves a multiplexer patch (v3.15.0) that implements atomic route refresh and per-request dedupe keys."
+    },
+    {
+      "question_id": "gld_049",
+      "question_type": "intra_document_reasoning",
+      "question": "According to the pricing sensitivity scenarios in the hiring calendar prototype, under which pricing scenario does the projected runway extend beyond the base case, and what specific gross margin and monthly net burn figures are associated with that scenario?",
+      "expected_doc_ids": [
+        "dsid_d8de7e026c8942d594d2034af4c49d99"
+      ],
+      "gold_answer": "The +10% Price scenario extends the runway to 33.9 months (compared to 30.8 months in the base case). This scenario has an associated gross margin of 39.5% and a monthly net burn of $1.78M.",
+      "answer_facts": [
+        "The +10% Price scenario results in a runway of 33.9 months, which is longer than the base case.",
+        "The gross margin for the +10% Price scenario is 39.5%.",
+        "The monthly net burn for the +10% Price scenario is $1.78M."
+      ],
+      "source_doc_id": "dsid_d8de7e026c8942d594d2034af4c49d99",
+      "source_type": "google_drive",
+      "doc_title": "Call-optioned hiring calendar + price sensitivity prototype",
+      "evidence_quote": "+10% Price | $4.36M | 39.5% | $1.78M | 33.9",
+      "generator_answer": "The +10% Price scenario extends the runway to 33.9 months (compared to 30.8 months in the base case). This scenario has an associated gross margin of 39.5% and a monthly net burn of $1.78M."
+    },
+    {
+      "question_id": "gld_050",
+      "question_type": "intra_document_reasoning",
+      "question": "Regarding the Acme SOC 2 audit logs export deliverable, what is the specific risk to the legal close timeline if Acme requires raw user identifiers instead of the default hashed ones, and what is the underlying reason for this potential delay?",
+      "expected_doc_ids": [
+        "dsid_7ead663db6174dd2812781a3e66ecfa3"
+      ],
+      "gold_answer": "Requiring raw user identifiers could push the legal close by 3-5 business days because legal and security would need to establish an approved transfer SOP.",
+      "answer_facts": [
+        "The legal close timeline could be delayed by 3-5 business days.",
+        "The delay is caused by the need for legal and security to establish an approved transfer SOP."
+      ],
+      "source_doc_id": "dsid_7ead663db6174dd2812781a3e66ecfa3",
+      "source_type": "gmail",
+      "doc_title": "Re: Security gating sync — SOC 2 & DPA close timeline",
+      "evidence_quote": "If Acme requires raw user identifiers for the logs, legal and security will need an approved transfer SOP; that could push the legal close by 3-5 business days.",
+      "generator_answer": "Requiring raw user identifiers could push the legal close by 3-5 business days because legal and security would need to establish an approved transfer SOP."
+    },
+    {
+      "question_id": "gld_051",
+      "question_type": "intra_document_reasoning",
+      "question": "In the Redwood inference GPU operational runbook, if the automated mitigation to route traffic to the baseline pool is unavailable because headroom is under 10%, what specific Terraform command is used to increase the baseline capacity, and what is the recommended default range for the warm_pool_count knob to ensure fast recovery?",
+      "expected_doc_ids": [
+        "dsid_d1143f5919b44ed396bdfeb3d4f702c2"
+      ],
+      "gold_answer": "The specific command is 'terraform apply -var 'baseline_max=...'' (increasing max_size by +10), and the recommended default range for warm_pool_count is 4–8 nodes.",
+      "answer_facts": [
+        "The manual mitigation step requires running the command 'terraform apply -var 'baseline_max=...'' to increase the baseline node pool max_size by 10.",
+        "The recommended default value for the warm_pool_count knob is 4–8 nodes to achieve high latency resilience."
+      ],
+      "source_doc_id": "dsid_d1143f5919b44ed396bdfeb3d4f702c2",
+      "source_type": "confluence",
+      "doc_title": "Preempt-aware burst provisioning: IaC patterns and operational playbook",
+      "evidence_quote": "Temporarily increase baseline node pool max_size by +10 and trigger scale up: terraform apply -var 'baseline_max=...'",
+      "generator_answer": "The specific command is 'terraform apply -var 'baseline_max=...'' (increasing max_size by +10), and the recommended default range for warm_pool_count is 4–8 nodes."
+    },
+    {
+      "question_id": "gld_052",
+      "question_type": "intra_document_reasoning",
+      "question": "For SentinelCare's POC, what is the target p95 latency for the summarization workflow, and who is the owner responsible for delivering the SOC2 and ISO control mapping documents by February 14?",
+      "expected_doc_ids": [
+        "dsid_c17aa07a998f4d558f06647538ef2a2e"
+      ],
+      "gold_answer": "The target p95 latency is less than 600ms, and Jordan is the owner for delivering the SOC2 and ISO control mapping documents.",
+      "answer_facts": [
+        "The POC requires a 95th percentile latency target of less than 600ms.",
+        "Jordan is the designated owner for delivering the SOC2 and ISO extracts and control mapping by 2025-02-14."
+      ],
+      "source_doc_id": "dsid_c17aa07a998f4d558f06647538ef2a2e",
+      "source_type": "hubspot",
+      "doc_title": "SentinelCare Systems, Inc.",
+      "evidence_quote": "Deliver SOC2 + ISO extracts and control mapping (owner: Jordan) by 2025-02-14.",
+      "generator_answer": "The target p95 latency is less than 600ms, and Jordan is the owner for delivering the SOC2 and ISO control mapping documents."
+    },
+    {
+      "question_id": "gld_053",
+      "question_type": "intra_document_reasoning",
+      "question": "In the regional fallback economics project, what specific accuracy loss was flagged for the 4-bit quantized variant on the extraction suite, and which initial milestone date was scheduled for the first pilot customer analysis?",
+      "expected_doc_ids": [
+        "dsid_a76bbeb35e2c45c0988cc763c37b5ce9"
+      ],
+      "gold_answer": "The 4-bit quantized variant loses 2-4% accuracy on the extraction suite, and the first pilot customer analysis was scheduled for 2026-03-31.",
+      "answer_facts": [
+        "The 4-bit quantized variant loses 2-4% accuracy on the extraction suite.",
+        "The first pilot customer analysis was scheduled for 2026-03-31."
+      ],
+      "source_doc_id": "dsid_a76bbeb35e2c45c0988cc763c37b5ce9",
+      "source_type": "linear",
+      "doc_title": "Regional Fallback Economics & Supply Simulator",
+      "evidence_quote": "Noted that 4-bit quantized variant loses 2-4% accuracy on extraction suite",
+      "generator_answer": "The 4-bit quantized variant loses 2-4% accuracy on the extraction suite, and the first pilot customer analysis was scheduled for 2026-03-31."
+    },
+    {
+      "question_id": "gld_054",
+      "question_type": "intra_document_reasoning",
+      "question": "In the Scaler AI customer podcast interview, what was the reported month-over-month savings on inference unit costs after tuning batching and prefix caching, and what specific improvement in click-through metrics was cited as a non-sensitive aggregated metric?",
+      "expected_doc_ids": [
+        "dsid_550bee0760274a27b78039bcbbaa2d05"
+      ],
+      "gold_answer": "The team reported about 28% savings month over month on inference unit costs, and a 3.2% lift in click-throughs on suggested content.",
+      "answer_facts": [
+        "The reported month-over-month savings on inference unit costs was about 28%.",
+        "The cited non-sensitive aggregated metric for click-through improvement was a 3.2% lift."
+      ],
+      "source_doc_id": "dsid_550bee0760274a27b78039bcbbaa2d05",
+      "source_type": "fireflies",
+      "doc_title": "Scaler AI: Customer Podcast Interview with Redwood",
+      "evidence_quote": "We saw about 28% savings month over month after we tuned batching and enabled prefix caching.",
+      "generator_answer": "The team reported about 28% savings month over month on inference unit costs, and a 3.2% lift in click-throughs on suggested content."
+    },
+    {
+      "question_id": "gld_055",
+      "question_type": "intra_document_reasoning",
+      "question": "In the context of the Redwood tenant-aware feature switch rollout, what are the specific latency and SLO burn thresholds that trigger an automatic rollback, and which Slack channel should operators use to notify stakeholders during the rollback orchestration process?",
+      "expected_doc_ids": [
+        "dsid_cd2afe244c5a456e9d7dacbe5402518f"
+      ],
+      "gold_answer": "Automatic rollback is triggered if p95 latency increases by >30% for >= 5% of requests over a 20-minute window AND absolute SLO burn is >5% in 15m; operators must notify stakeholders via the Slack channel #platform-rollouts.",
+      "answer_facts": [
+        "Automatic rollback triggers if p95 latency increases by more than 30% for at least 5% of requests over a 20-minute window.",
+        "Automatic rollback also requires absolute SLO burn to be greater than 5% in a 15-minute window.",
+        "Stakeholders must be notified via the Slack channel named #platform-rollouts."
+      ],
+      "source_doc_id": "dsid_cd2afe244c5a456e9d7dacbe5402518f",
+      "source_type": "confluence",
+      "doc_title": "Tenant-aware feature switch integration cookbook",
+      "evidence_quote": "If p95 latency increases by >30% for >= 5% of requests over a 20-minute window AND absolute SLO burn > 5% in 15m, then: trigger auto_rollback.",
+      "generator_answer": "Automatic rollback is triggered if p95 latency increases by >30% for >= 5% of requests over a 20-minute window AND absolute SLO burn is >5% in 15m; operators must notify stakeholders via the Slack channel #platform-rollouts."
+    },
+    {
+      "question_id": "gld_056",
+      "question_type": "intra_document_reasoning",
+      "question": "The automated routing policy shifted from f16-default to quant-8x-burst starting at 03:18 UTC on 2026-02-10 due to capacity signals, but when exactly did the router begin observing variant incompatibility and amplifying reroutes, and who owns the engineering ticket to implement a validation handshake before routing decisions to prevent this stale cache issue?",
+      "expected_doc_ids": [
+        "dsid_9c8b6459d0d44e4f9311530e6e82244c"
+      ],
+      "gold_answer": "Routers began observing variant incompatibility at 03:21 UTC, and Lina Fischer owns the ticket (ENG-100213) to implement the validation handshake before routing decisions.",
+      "answer_facts": [
+        "Routers observed variant incompatibility on handshake at 03:21 UTC.",
+        "Lina Fischer is the owner of the action item to make the variant-compatibility cache strongly consistent for handoff lookups."
+      ],
+      "source_doc_id": "dsid_9c8b6459d0d44e4f9311530e6e82244c",
+      "source_type": "linear",
+      "doc_title": "Reduce policy flip sensitivity and harden stale variant handoff",
+      "evidence_quote": "Lina Fischer, est: 5) - due 2026-03-21",
+      "generator_answer": "Routers began observing variant incompatibility at 03:21 UTC, and Lina Fischer owns the ticket (ENG-100213) to implement the validation handshake before routing decisions."
+    },
+    {
+      "question_id": "gld_057",
+      "question_type": "intra_document_reasoning",
+      "question": "In the 60-90 minute Redwood SDK lab flow, during which specific time block is the fallback behavior demonstrated by setting SDK_BASE to an unreachable address, and what specific troubleshooting step is recommended for a 502 timeout if the demonstration fails?",
+      "expected_doc_ids": [
+        "dsid_3da57cf9675946a4afdebb2647f352ac"
+      ],
+      "gold_answer": "The fallback behavior is demonstrated during the 35-50 minute 'Failure modes & recovery' block. The recommended troubleshooting step for a 502 timeout is to increase the request timeout and try a smaller prompt to see partial success.",
+      "answer_facts": [
+        "The simulation of network failure by setting SDK_BASE to unreachable occurs in the 35-50 minute time block.",
+        "The troubleshooting step for a 502 timeout is to increase the request timeout and try a smaller prompt."
+      ],
+      "source_doc_id": "dsid_3da57cf9675946a4afdebb2647f352ac",
+      "source_type": "google_drive",
+      "doc_title": "First Touch SDK Labs and Sample Accelerator Playbook",
+      "evidence_quote": "35–50 min: Failure modes & recovery - Simulate network failure: set SDK_BASE to unreachable and show fallback behaviour.",
+      "generator_answer": "The fallback behavior is demonstrated during the 35-50 minute 'Failure modes & recovery' block. The recommended troubleshooting step for a 502 timeout is to increase the request timeout and try a smaller prompt to see partial success."
+    },
+    {
+      "question_id": "gld_058",
+      "question_type": "intra_document_reasoning",
+      "question": "For the Redwood Private installer's Runtime LTS pinning, what is the specific error behavior if a release manifest is missing when the LTS channel is selected without the override flag, and what specific command capability must be provided to support SOC2/ISO audit evidence?",
+      "expected_doc_ids": [
+        "dsid_c7e6dc17ff064363bf2fb2e95ef6fbe2"
+      ],
+      "gold_answer": "A missing manifest causes a hard error unless the --allow-unverified flag is set, and the installer must surface a single command to print the current pinned version and digests for audit.",
+      "answer_facts": [
+        "A missing manifest is treated as a hard error when the LTS channel is selected, unless the --allow-unverified flag is used.",
+        "The installer must provide a single command to print the current pinned version and digests to support audit evidence requests."
+      ],
+      "source_doc_id": "dsid_c7e6dc17ff064363bf2fb2e95ef6fbe2",
+      "source_type": "github",
+      "doc_title": "Private installer: pinning requirements for Runtime LTS artifacts (checksums, digests, rollback)",
+      "evidence_quote": "Installer MUST surface a single command to print the current pinned version + digests for audit (used in SOC2/ISO evidence requests).",
+      "generator_answer": "A missing manifest causes a hard error unless the --allow-unverified flag is set, and the installer must surface a single command to print the current pinned version and digests for audit."
+    },
+    {
+      "question_id": "gld_059",
+      "question_type": "intra_document_reasoning",
+      "question": "In the dedicated GPU pool incident for Scanly Labs, what was the initial throughput drop percentage reported, and what is the status of that throughput after Marco Ruiz's mitigation on 2026-03-14?",
+      "expected_doc_ids": [
+        "dsid_bd7ec519baec48fda131bd669513a2e0"
+      ],
+      "gold_answer": "The initial throughput drop was 60-80%, and after the mitigation, the customer reported throughput to be approximately 85% of baseline.",
+      "answer_facts": [
+        "The initial sustained drop in token throughput was 60-80%.",
+        "After the mitigation applied on 2026-03-14, the customer reported throughput at approximately 85% of baseline."
+      ],
+      "source_doc_id": "dsid_bd7ec519baec48fda131bd669513a2e0",
+      "source_type": "jira",
+      "doc_title": "Dedicated cluster: GPU contention causing sustained throughput collapse and autoscale oscillation",
+      "evidence_quote": "Customer reporting throughput ~85% of baseline now.",
+      "generator_answer": "The initial throughput drop was 60-80%, and after the mitigation, the customer reported throughput to be approximately 85% of baseline."
+    },
+    {
+      "question_id": "gld_060",
+      "question_type": "intra_document_reasoning",
+      "question": "Despite the initial sales proposal on December 2nd outlining specific performance targets, what did the Head of Product state in January 2026 regarding their current ability to allocate engineering resources for the POC, and what specific security evidence did they request?",
+      "expected_doc_ids": [
+        "dsid_2f590df394564666bd6ba082724202b0"
+      ],
+      "gold_answer": "The Head of Product stated they could not spare engineering cycles until the hiring freeze lifts, and they requested SOC2 evidence.",
+      "answer_facts": [
+        "The Head of Product stated they could not spare engineering cycles until the hiring freeze lifts.",
+        "They requested SOC2 evidence."
+      ],
+      "source_doc_id": "dsid_2f590df394564666bd6ba082724202b0",
+      "source_type": "hubspot",
+      "doc_title": "LumenBridge IntelWorks",
+      "evidence_quote": "reconfirmed security concerns + asked for SOC2 evidence. No commitment to resource POC.",
+      "generator_answer": "The Head of Product stated they could not spare engineering cycles until the hiring freeze lifts, and they requested SOC2 evidence."
+    },
+    {
+      "question_id": "gld_061",
+      "question_type": "constrained",
+      "question": "During the engineering sync on 2026-03-09, what was the observed percentage reduction in token cost when applying KV-prefix caching in the hosted POC for the mid-market product org replacing their search and FAQ flow?",
+      "expected_doc_ids": [
+        "dsid_db7855474bde4da4be8e252df6ca04f0"
+      ],
+      "gold_answer": "An 18% token cost reduction was observed when applying KV-prefix caching in the hosted POC.",
+      "answer_facts": [
+        "An 18% token cost reduction was observed.",
+        "This reduction occurred when applying KV-prefix caching.",
+        "The observation was made during the hosted POC."
+      ],
+      "source_doc_id": "dsid_db7855474bde4da4be8e252df6ca04f0",
+      "source_type": "hubspot",
+      "doc_title": "Hartwell SignalOps",
+      "evidence_quote": "observed 18% token cost reduction when applying KV-prefix caching in hosted POC",
+      "generator_answer": "An 18% token cost reduction was observed when applying KV-prefix caching in the hosted POC."
+    },
+    {
+      "question_id": "gld_062",
+      "question_type": "constrained",
+      "question": "For the weekly Deep CI profiling runs, what sampling rate, duration, and specific collection methods (including probes and workload) are recommended, and how does this differ from the Quick CI configuration?",
+      "expected_doc_ids": [
+        "dsid_f07ca438483e449ea1d03bfb3586b222"
+      ],
+      "gold_answer": "Deep CI runs should use a 199Hz sampling rate over a 30-second window with per-container perf and eBPF epoll probes to collect full traces and KV-cache synthetic workloads, compared to Quick CI's 99Hz rate, 8-12 second window, and flamegraph-only output.",
+      "answer_facts": [
+        "The recommended sampling rate for Deep CI is 199Hz.",
+        "The recommended duration for Deep CI is a 30-second window.",
+        "Deep CI collection includes per-container perf and eBPF epoll probes.",
+        "Deep CI collects full traces and KV-cache synthetic workloads.",
+        "Quick CI uses a 99Hz sampling rate.",
+        "Quick CI uses an 8-12 second window.",
+        "Quick CI produces only a flamegraph without the full trace collection."
+      ],
+      "source_doc_id": "dsid_f07ca438483e449ea1d03bfb3586b222",
+      "source_type": "google_drive",
+      "doc_title": "Profiling Chef Recipes: CI pipeline integrations and smoke scripts",
+      "evidence_quote": "Deep CI: 199Hz, 30s window, per-container perf + eBPF epoll probes, collect full traces + KV-cache synthetic workload.",
+      "generator_answer": "Deep CI runs should use a 199Hz sampling rate over a 30-second window with per-container perf and eBPF epoll probes to collect full traces and KV-cache synthetic workloads, compared to Quick CI's 99Hz rate, 8-12 second window, and flamegraph-only output."
+    },
+    {
+      "question_id": "gld_063",
+      "question_type": "constrained",
+      "question": "For the 90-day pilot engagement with Orpheon Labs, which specific infrastructure assets or credentials were identified by the Infra team as prerequisites for provisioning the private evaluation environment in the eu-west region?",
+      "expected_doc_ids": [
+        "dsid_60a739b12c75466b85e9ebb973f3732f"
+      ],
+      "gold_answer": "The prerequisites identified were CIDRs, peering choice, mTLS cert, Splunk HEC token, and S3 bucket ARN plus role credentials.",
+      "answer_facts": [
+        "CIDRs are required.",
+        "Peering choice is required.",
+        "The mTLS certificate is required.",
+        "The Splunk HEC token is required.",
+        "The S3 bucket ARN is required.",
+        "The S3 role credentials are required."
+      ],
+      "source_doc_id": "dsid_60a739b12c75466b85e9ebb973f3732f",
+      "source_type": "slack",
+      "doc_title": "customer-success",
+      "evidence_quote": "to provision private eval need CIDRs, peering choice, and mTLS cert. Splunk requires HEC token and egress to splunk.collector.orpheon.io:8088. S3 export needs bucket ARN + role.",
+      "generator_answer": "The prerequisites identified were CIDRs, peering choice, mTLS cert, Splunk HEC token, and S3 bucket ARN plus role credentials."
+    },
+    {
+      "question_id": "gld_064",
+      "question_type": "constrained",
+      "question": "During the canary run on the Dedicated-1 environment, what specific hypothesis was proposed to explain why FA2 caused a slight increase in p99 latency tails for streaming workloads when the KV cache was fragmented?",
+      "expected_doc_ids": [
+        "dsid_5ac88a92957f41778d8fb6a30d53ea2e"
+      ],
+      "gold_answer": "The hypothesis is that FA2's internal batching path introduces small stalls when caches are warmed.",
+      "answer_facts": [
+        "The hypothesis relates to FA2's internal batching path.",
+        "The issue occurs when KV caches are warmed or fragmented.",
+        "The mechanism causing the latency is small stalls."
+      ],
+      "source_doc_id": "dsid_5ac88a92957f41778d8fb6a30d53ea2e",
+      "source_type": "slack",
+      "doc_title": "eng-ml",
+      "evidence_quote": "Hypothesis: FA2's internal batching path introduces small stalls when caches are warmed.",
+      "generator_answer": "The hypothesis is that FA2's internal batching path introduces small stalls when caches are warmed."
+    },
+    {
+      "question_id": "gld_065",
+      "question_type": "constrained",
+      "question": "During the February 2026 deep-dive call with Obsidian Praxis, what specific latency breakdown did they request from the Redwood Console dashboards, and what immediate artifact was agreed to be provided for their staging traffic?",
+      "expected_doc_ids": [
+        "dsid_0b0d17321f8e4ee3987c8b3c8f8b6ef9"
+      ],
+      "gold_answer": "They requested a latency breakdown by token position and batch size, and it was agreed that Redwood would provide a canary configuration for their staging traffic.",
+      "answer_facts": [
+        "Obsidian requested a latency breakdown by token position.",
+        "Obsidian requested a latency breakdown by batch size.",
+        "Redwood agreed to provide a canary configuration.",
+        "The canary configuration was intended for Obsidian's staging traffic."
+      ],
+      "source_doc_id": "dsid_0b0d17321f8e4ee3987c8b3c8f8b6ef9",
+      "source_type": "hubspot",
+      "doc_title": "Obsidian Praxis AI",
+      "evidence_quote": "Rina and Liam demoed Redwood Console latency dashboards; obsidian asked for breakdown by token position and batch size. Agreed to provide a canary config for our staging traffic.",
+      "generator_answer": "They requested a latency breakdown by token position and batch size, and it was agreed that Redwood would provide a canary configuration for their staging traffic."
+    },
+    {
+      "question_id": "gld_066",
+      "question_type": "constrained",
+      "question": "In the SDK client evolution triage effort initiated in February 2026, which specific streaming architecture change was recommended by the Engineering lead to avoid the sticky routing issues associated with KV-cache pinned hosts, and what new engineering dependency was identified?",
+      "expected_doc_ids": [
+        "dsid_9d092728c9a24678bb11abd1b1fad5cc"
+      ],
+      "gold_answer": "The Engineering lead recommended an initial design using idempotent resume tokens and server-side ephemeral session objects to avoid long-lived sticky state. This identified a dependency on ENG-27234 changes.",
+      "answer_facts": [
+        "The recommended design uses idempotent resume tokens.",
+        "The recommended design uses server-side ephemeral session objects.",
+        "The goal of this design was to avoid long-lived sticky state.",
+        "The identified dependency was changes to ENG-27234."
+      ],
+      "source_doc_id": "dsid_9d092728c9a24678bb11abd1b1fad5cc",
+      "source_type": "linear",
+      "doc_title": "SDK Client Evolution: Language Support Gap Analysis & Streaming Ergonomics Triage",
+      "evidence_quote": "Recommended an initial design that uses idempotent resume tokens and server-side ephemeral session objects to avoid long-lived sticky state.",
+      "generator_answer": "The Engineering lead recommended an initial design using idempotent resume tokens and server-side ephemeral session objects to avoid long-lived sticky state. This identified a dependency on ENG-27234 changes."
+    },
+    {
+      "question_id": "gld_067",
+      "question_type": "constrained",
+      "question": "During the canary deployment of kernel patch r9712 on 2026-03-11, why did long-lived chat sessions with sticky KV experience sporadic memory growth despite no customer-facing errors, and what specific temporary mitigation was applied to the '/chat/stream' route to address the associated tail latency spikes?",
+      "expected_doc_ids": [
+        "dsid_017b2cafa3214e0f96051545a5e8ec18"
+      ],
+      "gold_answer": "The memory growth was caused by a race condition where KV shards were not freed during TTL eviction due to an interaction with async checkpoint writes, leaving shards with TTL=0 but non-zero refcounts. To address the tail latency spikes for short requests caused by the 15ms batching window, the default batching window for the '/chat/stream' route was temporarily lowered from 15ms to 8ms.",
+      "answer_facts": [
+        "The memory growth was caused by KV shards not being freed when sessions were evicted via TTL.",
+        "The root cause was suspected to be a race condition between TTL eviction and async checkpoint write.",
+        "Heap snapshots showed KV shards with TTL=0 but refcount != 0.",
+        "The tail latency spikes were observed for small requests with a 15ms batching window.",
+        "The temporary mitigation involved lowering the default batching window for the '/chat/stream' route.",
+        "The batching window was reduced from 15ms to 8ms."
+      ],
+      "source_doc_id": "dsid_017b2cafa3214e0f96051545a5e8ec18",
+      "source_type": "google_drive",
+      "doc_title": "handoff-day-kvcache-batching-kernel-observations",
+      "evidence_quote": "Lowered default batching window for canary route '/chat/stream' from 15ms -> 8ms as a temporary mitigation to reduce tail latency",
+      "generator_answer": "The memory growth was caused by a race condition where KV shards were not freed during TTL eviction due to an interaction with async checkpoint writes, leaving shards with TTL=0 but non-zero refcounts. To address the tail latency spikes for short requests caused by the 15ms batching window, the default batching window for the '/chat/stream' route was temporarily lowered from 15ms to 8ms."
+    },
+    {
+      "question_id": "gld_068",
+      "question_type": "constrained",
+      "question": "In the February 2026 POC kickoff for the mid-market SaaS customer evaluating Redwood for embeddings and semantic search, what were the specific throughput and end-to-end latency success criteria agreed upon for the Hosted API evaluation?",
+      "expected_doc_ids": [
+        "dsid_4a4c64caccdc4885a176a97857aba8f4"
+      ],
+      "gold_answer": "The agreed success criteria were to achieve an embeddings throughput of at least 3,000 vectors per minute for a sustained 30-minute window and an end-to-end push-to-vector-database insert latency of less than 3 seconds per vector in bulk ingest tests.",
+      "answer_facts": [
+        "The success criterion for embeddings throughput was at least 3,000 vectors per minute.",
+        "The throughput requirement had to be sustained for a 30-minute window.",
+        "The success criterion for end-to-end latency was less than 3 seconds per vector for the push-to-vector-database insert process during bulk ingest tests."
+      ],
+      "source_doc_id": "dsid_4a4c64caccdc4885a176a97857aba8f4",
+      "source_type": "hubspot",
+      "doc_title": "SnowPeak Insights",
+      "evidence_quote": "Achieve embeddings throughput >=3k vectors/min for sustained 30m window in Hosted API POC.",
+      "generator_answer": "The agreed success criteria were to achieve an embeddings throughput of at least 3,000 vectors per minute for a sustained 30-minute window and an end-to-end push-to-vector-database insert latency of less than 3 seconds per vector in bulk ingest tests."
+    },
+    {
+      "question_id": "gld_069",
+      "question_type": "constrained",
+      "question": "In the stream-proxy 72-hour canary test conducted across us-west1 and eu-west1, what was the observed reduction in auth calls under synthetic bursts, and how did the system handle scenarios where the proxy was unavailable during this rollout?",
+      "expected_doc_ids": [
+        "dsid_e46613f5fd17482a949480d9be2e23f6"
+      ],
+      "gold_answer": "The canary test observed a ~65% reduction in auth calls under synthetic bursts. The system handled unavailability by implementing an automatic fallback to previous per-language behavior, utilizing a detection mechanism and a conservative retry/jitter profile to ensure stability.",
+      "answer_facts": [
+        "The canary test showed a ~65% reduction in auth calls under synthetic bursts.",
+        "The system uses automatic fallback to previous per-language behavior when the proxy is unavailable.",
+        "A conservative retry/jitter profile is applied during fallback to maintain stability."
+      ],
+      "source_doc_id": "dsid_e46613f5fd17482a949480d9be2e23f6",
+      "source_type": "github",
+      "doc_title": "Introduce stream-proxy: preflight cred-priming, heartbeat publishers, and tri-SDK version bumps",
+      "evidence_quote": "auth calls reduced by ~65% under synthetic bursts",
+      "generator_answer": "The canary test observed a ~65% reduction in auth calls under synthetic bursts. The system handled unavailability by implementing an automatic fallback to previous per-language behavior, utilizing a detection mechanism and a conservative retry/jitter profile to ensure stability."
+    },
+    {
+      "question_id": "gld_070",
+      "question_type": "constrained",
+      "question": "In the Private Beta rollout of the Cost What-If Simulator that took place between August 15 and October 15, 2026, what were the primary technical additions to the console prototype from the Alpha phase, and what was the specific composition of the customer pilot group?",
+      "expected_doc_ids": [
+        "dsid_c5b919deea7f429c96ccfba5ec746bef"
+      ],
+      "gold_answer": "The Private Beta added the SDK, async jobs, recommendations, support for multiple model variants, and safety_margin configuration. The pilot group consisted of 6 customers, specifically a mix of start-ups and 2 Dedicated customers.",
+      "answer_facts": [
+        "The Private Beta added the SDK, async jobs, recommendations, support for multiple model variants, and safety_margin.",
+        "The pilot involved 6 customers.",
+        "The pilot group was a mix of start-ups and 2 Dedicated customers."
+      ],
+      "source_doc_id": "dsid_c5b919deea7f429c96ccfba5ec746bef",
+      "source_type": "confluence",
+      "doc_title": "PRD: Cost What‑If Simulator and Consumption Visibility (Console + SDK)",
+      "evidence_quote": "Add SDK, async jobs, recommendations, support for multiple model variants and safety_margin. Pilot with 6 customers (mix of start‑ups and 2 Dedicated customers).",
+      "generator_answer": "The Private Beta added the SDK, async jobs, recommendations, support for multiple model variants, and safety_margin configuration. The pilot group consisted of 6 customers, specifically a mix of start-ups and 2 Dedicated customers."
+    },
+    {
+      "question_id": "gld_071",
+      "question_type": "constrained",
+      "question": "For the Cedar Isle Logistics deployment on Redwood, what was the agreed-upon pilot timeline starting in August, specifically regarding the dates for synthetic benchmarks and the canary run of real traffic?",
+      "expected_doc_ids": [
+        "dsid_45fc760d1a8b4dd3ac7a636121505091"
+      ],
+      "gold_answer": "The pilot was scheduled to start synthetic benchmark tests on August 20, finish them by August 24, run the canary with real traffic from August 26 to September 2, and hold the review on September 3.",
+      "answer_facts": [
+        "Synthetic benchmark tests were planned to start on August 20.",
+        "Synthetic benchmark tests were planned to finish by August 24.",
+        "The canary run with real traffic was scheduled from August 26 to September 02.",
+        "The review was scheduled for September 03."
+      ],
+      "source_doc_id": "dsid_45fc760d1a8b4dd3ac7a636121505091",
+      "source_type": "fireflies",
+      "doc_title": "Cedar Isle Implementation Kickoff - Data Pathways & Network",
+      "evidence_quote": "Target: start bench tests (synthetic) by 8/20, finish bench by 8/24, pilot canary run 8/26–9/02, review 9/03.",
+      "generator_answer": "The pilot was scheduled to start synthetic benchmark tests on August 20, finish them by August 24, run the canary with real traffic from August 26 to September 2, and hold the review on September 3.",
+      "replaces_dropped": {
+        "doc_id": "dsid_b693cd044bf3462e8fdf253f6e957ce6",
+        "reason": "drop: pilot-only use limit came from the account exec, not from the two approvers the question names"
+      }
+    },
+    {
+      "question_id": "gld_072",
+      "question_type": "constrained",
+      "question": "During the runtime v3 canary deployment in eu-west-2, the 95th percentile latency SLO was failing due to node churn. What was identified as the root cause of the node OOMs, what specific memory configuration change did the infra team implement to mitigate it, and what additional monitoring metrics did the runtime engineer add to the canary environment?",
+      "expected_doc_ids": [
+        "dsid_012eed8141ba42128f84eb8cc7869cb4"
+      ],
+      "gold_answer": "The root cause of the node OOMs during heavy small requests was identified by SRE. To mitigate this, the infra team increased the reserved memory for the canary pool by 15% and performed a controlled rollout. The runtime engineer added two additional monitoring metrics: batch_fill_ratio and active_kv_shards.",
+      "answer_facts": [
+        "The root cause of the node OOMs was heavy small requests.",
+        "The infra team increased the reserved memory for the canary pool by 15%.",
+        "The runtime engineer added the batch_fill_ratio metric.",
+        "The runtime engineer added the active_kv_shards metric."
+      ],
+      "source_doc_id": "dsid_012eed8141ba42128f84eb8cc7869cb4",
+      "source_type": "slack",
+      "doc_title": "product",
+      "evidence_quote": "Found churn cause: node OOMs during heavy small requests.",
+      "generator_answer": "The root cause of the node OOMs during heavy small requests was identified by SRE. To mitigate this, the infra team increased the reserved memory for the canary pool by 15% and performed a controlled rollout. The runtime engineer added two additional monitoring metrics: batch_fill_ratio and active_kv_shards."
+    },
+    {
+      "question_id": "gld_073",
+      "question_type": "constrained",
+      "question": "For the enterprise tier, what are the specific latency SLO targets, CPU/GPU margin targets, and placement urgency levels defined in the GPU placement playbook, and what is the required approval process if a capacity shortage for these tenants lasts longer than one hour?",
+      "expected_doc_ids": [
+        "dsid_b812119f69234a43941a34b2f3c9527b"
+      ],
+      "gold_answer": "The enterprise tier has a latency SLO of 100ms, a target CPU/GPU margin of 10%, and a critical placement urgency. If capacity is exhausted and expected to remain for more than 1 hour, the team must trigger the burst policy to cloud and notify CostOps; furthermore, burst to cloud for enterprise tenants requires explicit approval.",
+      "answer_facts": [
+        "The enterprise tier latency SLO is 100ms.",
+        "The enterprise tier target CPU/GPU margin is 10%.",
+        "The enterprise tier placement urgency is classified as critical.",
+        "If capacity exhaustion is expected to last longer than 1 hour, the burst policy to cloud must be triggered.",
+        "CostOps must be notified when the burst policy to cloud is triggered for capacity exhaustion.",
+        "Burst to cloud for enterprise tenants requires explicit approval."
+      ],
+      "source_doc_id": "dsid_b812119f69234a43941a34b2f3c9527b",
+      "source_type": "confluence",
+      "doc_title": "GPU placement: SLO-driven provisioning and tenant throttling playbook",
+      "evidence_quote": "If capacity is exhausted and expected to remain >1h, trigger burst policy to cloud (see \"Burst to cloud\" section) and notify CostOps.",
+      "generator_answer": "The enterprise tier has a latency SLO of 100ms, a target CPU/GPU margin of 10%, and a critical placement urgency. If capacity is exhausted and expected to remain for more than 1 hour, the team must trigger the burst policy to cloud and notify CostOps; furthermore, burst to cloud for enterprise tenants requires explicit approval."
+    },
+    {
+      "question_id": "gld_074",
+      "question_type": "constrained",
+      "question": "During the INC-5173 incident involving the gen-service on the night of 2026-03-15, what specific micro-deployment was rolled back to resolve the latency spikes and restarts, and what was the suspected root cause related to the attention cache logic?",
+      "expected_doc_ids": [
+        "dsid_327f911481e94bd0ae30fa46f916bc01"
+      ],
+      "gold_answer": "The team rolled back the micro-deploy tagged release/2026-03-15-22:40. The suspected root cause was a faulty hot-path change to the attention cache logic that introduced a narrower KV-cache lifecycle, causing cache churn, memory bumps, and OOM restarts for gen-service pods under high-concurrency patterns.",
+      "answer_facts": [
+        "The rolled-back deployment was tagged release/2026-03-15-22:40.",
+        "The root cause involved a faulty hot-path change to attention cache logic.",
+        "The change introduced a narrower KV-cache lifecycle.",
+        "This led to cache churn and memory bumps.",
+        "The memory issues caused OOM restarts for gen-service pods."
+      ],
+      "source_doc_id": "dsid_327f911481e94bd0ae30fa46f916bc01",
+      "source_type": "google_drive",
+      "doc_title": "Handoff scribbles — night SRE shift (Erin)",
+      "evidence_quote": "rolled back micro-deploy (git tag: release/2026-03-15-22:40) which contained a faulty hot-path change to attention cache logic.",
+      "generator_answer": "The team rolled back the micro-deploy tagged release/2026-03-15-22:40. The suspected root cause was a faulty hot-path change to the attention cache logic that introduced a narrower KV-cache lifecycle, causing cache churn, memory bumps, and OOM restarts for gen-service pods under high-concurrency patterns."
+    },
+    {
+      "question_id": "gld_075",
+      "question_type": "constrained",
+      "question": "In a Redwood SDK integration using the prefetch/encoder-first pattern where embeddings are computed and stashed in a local cache, an engineer notices an overnight cost spike despite unchanged user traffic. The telemetry shows a high `embedding_call_count` and high cache miss rate for identical inputs. What is the likely root cause described in the canonical fixbook, and what are the specific client-side and server-side fixes recommended to resolve it?",
+      "expected_doc_ids": [
+        "dsid_99052bbd60244e6f8f96e0c8fc516180"
+      ],
+      "gold_answer": "The likely cause is embedding calls being executed per keystroke or per-character due to an unguarded client loop. The recommended fixes are to add client-side debounce to embedding requests (250–500ms), enable a local LRU cache with a TTL of 5m, and add a server-side quota alert rule that pages on-call when the rate of embedding calls exceeds a threshold.",
+      "answer_facts": [
+        "The root cause is embedding calls executed per keystroke or per-character due to an unguarded client loop.",
+        "A client-side debounce of 250–500ms should be added to embedding requests.",
+        "A local LRU cache with a TTL of 5m should be enabled.",
+        "A server-side quota alert rule should be added to page on-call when the embedding call rate exceeds a threshold."
+      ],
+      "source_doc_id": "dsid_99052bbd60244e6f8f96e0c8fc516180",
+      "source_type": "confluence",
+      "doc_title": "SDK call-patterns resolver and canonical fixbook",
+      "evidence_quote": "Likely cause: embedding calls executed per keystroke or per-character due to unguarded client loop.",
+      "generator_answer": "The likely cause is embedding calls being executed per keystroke or per-character due to an unguarded client loop. The recommended fixes are to add client-side debounce to embedding requests (250–500ms), enable a local LRU cache with a TTL of 5m, and add a server-side quota alert rule that pages on-call when the rate of embedding calls exceeds a threshold."
+    },
+    {
+      "question_id": "gld_076",
+      "question_type": "constrained",
+      "question": "During the traffic surge on March 10, 2026, that caused NarrativeAI's production p99 latency to spike to ~12s and generate 504 errors, what was the specific interaction between the autoscaler and the routing logic that led to the cold starts, and what immediate mitigation was applied to the customer's routing?",
+      "expected_doc_ids": [
+        "dsid_4c47448a0faa41d6bada3da36e0b0484"
+      ],
+      "gold_answer": "The autoscaler removed idle replicas from the memory-optimized warm pool via a scale-down policy approximately 30 seconds before the routing logic selected the memory-optimized variant as a fallback due to capacity thresholds, resulting in a race condition where no warm replicas were available (replica_count=0/3). The immediate mitigation was pinning NarrativeAI's routing to their primary GPU-optimized variant and increasing the warm_pool_min for the memory-optimized group to 2.",
+      "answer_facts": [
+        "The autoscaler executed a scale-down policy removing idle warm replicas about 30 seconds before the fallback routing decision.",
+        "The routing logic selected the memory-optimized variant as a fallback because the primary variant's warm utilization exceeded 85%.",
+        "At the time of selection, the memory-optimized variant had zero available replicas (replica_count=0/3), forcing new initialization and causing 504s.",
+        "The immediate mitigation involved pinning NarrativeAI's traffic to the GPU-optimized variant.",
+        "The mitigation also included increasing the minimum warm pool size (warm_pool_min) for the memory-optimized group to 2."
+      ],
+      "source_doc_id": "dsid_4c47448a0faa41d6bada3da36e0b0484",
+      "source_type": "jira",
+      "doc_title": "Fallback routing to memory-optimized replica causes cold-start p99 spikes and intermittent 504s",
+      "evidence_quote": "Temporary workaround applied: pinned routing for NarrativeAI to their primary GPU-optimized variant and increased warm_pool_min for memory-optimized group to 2 while we investigate.",
+      "generator_answer": "The autoscaler removed idle replicas from the memory-optimized warm pool via a scale-down policy approximately 30 seconds before the routing logic selected the memory-optimized variant as a fallback due to capacity thresholds, resulting in a race condition where no warm replicas were available (replica_count=0/3). The immediate mitigation was pinning NarrativeAI's routing to their primary GPU-optimized variant and increasing the warm_pool_min for the memory-optimized group to 2."
+    },
+    {
+      "question_id": "gld_077",
+      "question_type": "constrained",
+      "question": "For the BrightCart production issue in us-east-1 where client backpressure semaphores caused intermittent duplicate tool invocations during high-throughput streaming, what was the identified root cause at the edge layer and what was the immediate SDK workaround validated in staging?",
+      "expected_doc_ids": [
+        "dsid_742ba7e1806d4d55b751ebe09602258a"
+      ],
+      "gold_answer": "The root cause was that the edge proxy/sidecar split or rewrote the X-Per-Message-Nonce header on HTTP/2 chunk boundaries, causing the SDK retry logic to resend the funcall as a unique delivery. The immediate workaround was upgrading the SDK to versions that attach the nonce in the message body and increasing the ack_timeout to 45s while raising the semaphore to 4.",
+      "answer_facts": [
+        "The root cause was the edge proxy splitting or rewriting the X-Per-Message-Nonce header during HTTP/2 chunking.",
+        "This header issue caused the SDK retry logic to treat the resent funcall as a new delivery rather than a duplicate.",
+        "The immediate workaround involved upgrading SDKs to Python v1.8.2 and TypeScript v1.8.1.",
+        "The workaround also included configuring the SDK to attach the nonce in the message body.",
+        "The configuration changes included increasing ack_timeout to 45 seconds and raising the semaphore limit to 4."
+      ],
+      "source_doc_id": "dsid_742ba7e1806d4d55b751ebe09602258a",
+      "source_type": "jira",
+      "doc_title": "Intermittent duplicate tool invocations when client backpressure semaphore triggers retries during streaming",
+      "evidence_quote": "Edge-proxy logs show it split/rewrote X-Idempotency header on HTTP/2 chunk boundary.",
+      "generator_answer": "The root cause was that the edge proxy/sidecar split or rewrote the X-Per-Message-Nonce header on HTTP/2 chunk boundaries, causing the SDK retry logic to resend the funcall as a unique delivery. The immediate workaround was upgrading the SDK to versions that attach the nonce in the message body and increasing the ack_timeout to 45s while raising the semaphore to 4."
+    },
+    {
+      "question_id": "gld_078",
+      "question_type": "constrained",
+      "question": "In the q4_0 quantization experiment run on a dedicated low-tier pool for non-sensitive traffic in March 2026, what was the observed impact on cost-per-token and hallucination rate, and what specific fallback mechanism was proposed to mitigate the quality degradation?",
+      "expected_doc_ids": [
+        "dsid_99c3f18a3dbf4ef8bf7db28ddca57fb3"
+      ],
+      "gold_answer": "The experiment showed a ~16% decrease in cost-per-token but increased the hallucination rate on long-form tests from 7% to 9%. The proposed mitigation was to add a fallback check that routes traffic to a higher-precision model if the rerank-score drops by more than 0.05.",
+      "answer_facts": [
+        "The cost-per-token decreased by approximately 16%.",
+        "The hallucination rate on long-form tests increased from 7% to 9%.",
+        "The proposed mitigation is a fallback check for low-quality detection.",
+        "The fallback triggers when the rerank-score drops by more than 0.05.",
+        "The fallback action is to route traffic to a higher-precision model."
+      ],
+      "source_doc_id": "dsid_99c3f18a3dbf4ef8bf7db28ddca57fb3",
+      "source_type": "google_drive",
+      "doc_title": "KPI experiment scratchpad — personal OKR draft",
+      "evidence_quote": "cost-per-token decreased ~16% on pool. Some hallucination rate up slightly on long-form tests (from 7%->9%).",
+      "generator_answer": "The experiment showed a ~16% decrease in cost-per-token but increased the hallucination rate on long-form tests from 7% to 9%. The proposed mitigation was to add a fallback check that routes traffic to a higher-precision model if the rerank-score drops by more than 0.05."
+    },
+    {
+      "question_id": "gld_079",
+      "question_type": "constrained",
+      "question": "In the Go SDK alignment for auth environment variables, if a developer has both REDWOOD_API_KEY and REDWOOD_BEARER_TOKEN set in their environment variables, which variable takes precedence, and how does the system handle the legacy environment variables REDWOOD_APIKEY and REDWOOD_TOKEN when they are used?",
+      "expected_doc_ids": [
+        "dsid_d55fdbc0cdd44eaf8c8cd96064f7f76d"
+      ],
+      "gold_answer": "The system prefers REDWOOD_BEARER_TOKEN over REDWOOD_API_KEY if both are set. When legacy variables like REDWOOD_APIKEY or REDWOOD_TOKEN are used, the system emits a debug-level log message indicating the preferred environment variable name without printing the secret value.",
+      "answer_facts": [
+        "If both REDWOOD_API_KEY and REDWOOD_BEARER_TOKEN are set, REDWOOD_BEARER_TOKEN is preferred.",
+        "Legacy environment variables (REDWOOD_APIKEY, REDWOOD_TOKEN) are still recognized for one release window.",
+        "When a legacy variable is used, the system emits a debug-level log message suggesting the preferred variable name.",
+        "The debug log message for legacy variables does not print the secret value of the token or key."
+      ],
+      "source_doc_id": "dsid_d55fdbc0cdd44eaf8c8cd96064f7f76d",
+      "source_type": "github",
+      "doc_title": "Align auth env vars + Authorization header formatting; redact secrets in debug logs",
+      "evidence_quote": "If both env vars are set, prefer REDWOOD_BEARER_TOKEN (matches Python/TS and our guidance for fine-grained tokens).",
+      "generator_answer": "The system prefers REDWOOD_BEARER_TOKEN over REDWOOD_API_KEY if both are set. When legacy variables like REDWOOD_APIKEY or REDWOOD_TOKEN are used, the system emits a debug-level log message indicating the preferred environment variable name without printing the secret value."
+    },
+    {
+      "question_id": "gld_080",
+      "question_type": "constrained",
+      "question": "Regarding the NOVA Systems implementation plan finalized in December 2026, what specific date was agreed upon for the IdP metadata exchange with the NOVA security team, and what risk mitigation measures did Redwood commit to providing to support this step?",
+      "expected_doc_ids": [
+        "dsid_bb47f4b9bb0a4fa1bbca6e47e9647ff8"
+      ],
+      "gold_answer": "The IdP metadata exchange is scheduled for December 22. To mitigate risk, Redwood committed to providing a checklist and a test IdP endpoint.",
+      "answer_facts": [
+        "The IdP metadata exchange is scheduled for December 22.",
+        "Redwood committed to providing a checklist as a risk mitigation measure.",
+        "Redwood committed to providing a test IdP endpoint as a risk mitigation measure."
+      ],
+      "source_doc_id": "dsid_bb47f4b9bb0a4fa1bbca6e47e9647ff8",
+      "source_type": "gmail",
+      "doc_title": "Alignment: Implementation commitments & risk mitigation plan",
+      "evidence_quote": "Dec 22: IdP metadata exchange — NOVA security + Redwood (risk mitigation: Redwood will provide a checklist and test IdP endpoint)",
+      "generator_answer": "The IdP metadata exchange is scheduled for December 22. To mitigate risk, Redwood committed to providing a checklist and a test IdP endpoint."
+    },
+    {
+      "question_id": "gld_081",
+      "question_type": "info_not_found",
+      "question": "What is the specific `thermal_drift_threshold` percentage used to automatically trigger a forced drain of the Dedicated base pool during sustained H100x8 operation?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_6aea6331d9af4298bd8ad19f5a79a8e1",
+      "source_type": "confluence",
+      "doc_title": "Dedicated Tier Capacity Model (v1): Headroom, Overbooking, and Burst Pools",
+      "evidence_quote": "We plan for a target steady-state utilization of the base pool, by tier:",
+      "generator_answer": "The documentation details the capacity sizing methodology, including benchmark P10 usage, tier-specific utilization targets (60-70%), and headroom percentages (20-40%+), but it does not mention a `thermal_drift_threshold` percentage for triggering forced drains.",
+      "missing_phrase": "thermal_drift_threshold"
+    },
+    {
+      "question_id": "gld_082",
+      "question_type": "info_not_found",
+      "question": "What is the value of the `affinity_persistence` threshold (in seconds) required to trigger the automatic cross-AZ failover backup in the ledger-eu pool, and how does it interact with the new 30s preempt timeout?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_0ebec893ebd34f378c2b89c2e45917c9",
+      "source_type": "slack",
+      "doc_title": "eng-infra",
+      "evidence_quote": "propose: set preempt-handshake=30s, fallback-policy=local-first",
+      "generator_answer": "The documents discuss the new 30s preempt handshake timeout and the switch to local-first fallback policy to reduce cross-AZ egress costs, but they do not mention an `affinity_persistence` threshold or an automatic cross-AZ failover backup mechanism for this specific change.",
+      "missing_phrase": "affinity_persistence"
+    },
+    {
+      "question_id": "gld_083",
+      "question_type": "info_not_found",
+      "question": "When configuring the sequential drain mode for API key rotation on dedicated pools, what is the required setting for the `drain_checksum_mode` field to ensure token bucket consistency?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_0530fe12fb264cb99fe4981cbbe27f8f",
+      "source_type": "jira",
+      "doc_title": "Unexpected 429s during GraphQL multiplexing tenant cutover causing per-key misattribution",
+      "evidence_quote": "perform sequential key rotation with a 30s connection drain window",
+      "generator_answer": "The documents discuss setting `connection_affinity` to `per_key` and using a 30-second connection drain window for sequential key rotation to prevent 429 errors. However, there is no mention of a `drain_checksum_mode` field or any specific setting for it in the provided context.",
+      "missing_phrase": "drain_checksum_mode field"
+    },
+    {
+      "question_id": "gld_084",
+      "question_type": "info_not_found",
+      "question": "What is the maximum `fragmentation_index` threshold that automatically triggers the background defragmenter thread in the production GPU workers, and how is this limit exposed in the Console UI?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_7a9d61b086554058aa94b49bedbed719",
+      "source_type": "google_drive",
+      "doc_title": "TTL churn, slot coalescence, and memory drift: investigation notes",
+      "evidence_quote": "Longer-term: implement a background defragmenter thread that walks free-list and forces coalescence during low-latency windows; consider exposing coalescing metrics to Console.",
+      "generator_answer": "The document states that implementing a background defragmenter thread that walks the free-list and forces coalescence during low-latency windows is a longer-term mitigation strategy, and suggests considering exposing coalescing metrics to the Console. However, it does not specify any automatic trigger threshold for the defragmenter based on the `fragmentation_index`, nor does it detail how such a limit is exposed in the Console UI; these details are not provided.",
+      "missing_phrase": "fragmentation_index threshold"
+    },
+    {
+      "question_id": "gld_085",
+      "question_type": "info_not_found",
+      "question": "What is the specific value for the 'kv_cache_eviction_timeout_ms' setting that must be configured in the Terraform reserved_gpu_pool module to comply with the Platinum SLA class, and who maintains the default registry for this parameter?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_0d03f36cb48648fda8088b451839b522",
+      "source_type": "confluence",
+      "doc_title": "GPU Fleet Provisioning Contracts and SLA Alignment Playbook",
+      "evidence_quote": "Prometheus metrics: gpu_utilization, kv_cache_hit_rate, serve_latency_p99.",
+      "generator_answer": "The document specifies various metrics such as kv_cache_hit_rate for monitoring and defines SLA classes like Platinum, but it does not mention a 'kv_cache_eviction_timeout_ms' setting or provide a specific value for it in the Terraform module configuration.",
+      "missing_phrase": "kv_cache_eviction_timeout_ms"
+    },
+    {
+      "question_id": "gld_086",
+      "question_type": "info_not_found",
+      "question": "What is the exact timeout duration for the `fallback_reeval_interval_ms` setting used in the quantized 8-bit model variant during webhook bursts, and which configuration file defines this value?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_44ef3fead6464ddc9a8561339a6d9d68",
+      "source_type": "fireflies",
+      "doc_title": "Stratos pilot weekly - cutover & monitoring tuning",
+      "evidence_quote": "it's a lower-capacity GPU-backed variant with a different kernel profile; we have CPU fallbacks as well but those are reserved for full-region outages, we didn't trigger that",
+      "generator_answer": "The documents discuss the use of a quantized 8-bit fallback variant and its impact on tokenization time, as well as the canary gating thresholds and rollback criteria. However, the specific technical configuration detail regarding a `fallback_reeval_interval_ms` timeout duration for this variant is not provided in the meeting notes.",
+      "missing_phrase": "fallback_reeval_interval_ms"
+    },
+    {
+      "question_id": "gld_087",
+      "question_type": "info_not_found",
+      "question": "What is the specific `brier_score_threshold` value configured in the workspace settings that triggers the Bayesian Rollback Suggester to emit a forced halt signal, and how does it interact with the existing `rollback_score` credible intervals?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_0e24ed772f4544c585bedce556198919",
+      "source_type": "github",
+      "doc_title": "Autotriage A/B Scheduler with Bayesian Rollback Suggester and Shadow Dry‑Run",
+      "evidence_quote": "The controller maps rollback_score + CI to action: recommend hold, reduce traffic fraction, or immediate backout.",
+      "generator_answer": "The document describes a Bayesian Rollback Suggester that produces a `rollback_score` with a 95% credible interval and a controller mapping that action to hold, reduce traffic, or backout based on signals exceeding configured thresholds. However, the document does not mention a `brier_score_threshold` setting or a mechanism for the suggester to emit a forced halt signal based on that specific metric; the system relies on the `rollback_score` and signal deviations from predefined thresholds.",
+      "missing_phrase": "brier_score_threshold"
+    },
+    {
+      "question_id": "gld_088",
+      "question_type": "info_not_found",
+      "question": "What is the specific hex value for the `proxy_flush_timer_bg` theme variable used to highlight the sync agent state in the offline SDK dashboard?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_8e0d378cfae9419e853c56d07f4a7f9a",
+      "source_type": "google_drive",
+      "doc_title": "Offline-first SDK: partial-sync quickstart and proxy pattern (draft)",
+      "evidence_quote": "UI: offline sync status indicator (+ logs).",
+      "generator_answer": "The documents state that the offline SDK includes an observability UI with an offline sync status indicator and logs, but they do not define or list any specific theme variables or hex color codes like `proxy_flush_timer_bg`.",
+      "missing_phrase": "proxy_flush_timer_bg"
+    },
+    {
+      "question_id": "gld_089",
+      "question_type": "info_not_found",
+      "question": "Does the Northstar Codeworks POC include a specific 'sandbox_gpu_memory_kb' configuration field that restricts shared memory allocation for GPU-based linters within the ephemeral Wasm sandboxes, and what is the default cap for that field?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_c536255c583c4a95b088c2b072e17c7a",
+      "source_type": "hubspot",
+      "doc_title": "Northstar Codeworks",
+      "evidence_quote": "Sandboxing: strongly isolated ephemeral sandboxes (Wasm/Firecracker) with allow-listed network egress",
+      "generator_answer": "The documents state that Northstar Codeworks requires strongly isolated ephemeral sandboxes (Wasm/Firecracker) with allow-listed network egress and that the startup time must be <500ms, but they do not mention a 'sandbox_gpu_memory_kb' configuration field or any default cap for GPU-based linters.",
+      "missing_phrase": "sandbox_gpu_memory_kb"
+    },
+    {
+      "question_id": "gld_090",
+      "question_type": "info_not_found",
+      "question": "What is the specific `KV_eviction_high_watermark` threshold (in MB) that triggers the aggressive GC eviction policy for mmapped pages under memory pressure on our on-prem VPC nodes?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_e624ee129cfd47acbdb8204ad069e60a",
+      "source_type": "fireflies",
+      "doc_title": "Int8/AWQ/FP8 regression hypothesis & playbook — KV cache + batching on-prem",
+      "evidence_quote": "We do have a GC setting that evicts older mmapped pages under high memory pressure.",
+      "generator_answer": "The documents discuss that GC settings evict older mmapped pages under high memory pressure, which can cause partial KV warm states and corruption, but the specific `KV_eviction_high_watermark` threshold value is not provided.",
+      "missing_phrase": "KV_eviction_high_watermark threshold"
+    },
+    {
+      "question_id": "gld_091",
+      "question_type": "info_not_found",
+      "question": "What is the specific `SLA_credit_multiplier` value defined in the internal compensation policy for automatically issuing credits when SKU-B requests exceed the 250-600ms tail latency SLO, and where is that policy stored?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_fb3640c1bfa8413f81c5224740aff53e",
+      "source_type": "google_drive",
+      "doc_title": "Dynamic SKU Tiling and PPK Variance Exploration",
+      "evidence_quote": "SKU-B (balanced): targets 250-600ms tail; small tiling window (50ms) to permit micro-batches and prefix cache.",
+      "generator_answer": "The document does not define an `SLA_credit_multiplier` or describe an internal compensation policy for automatic credit issuance; it only outlines latency targets (e.g., 250-600ms tail for SKU-B) and focuses on cost optimization and routing.",
+      "missing_phrase": "SLA_credit_multiplier"
+    },
+    {
+      "question_id": "gld_092",
+      "question_type": "info_not_found",
+      "question": "What is the exact `latency_skew_factor` value that must be applied to the p95 latency metrics for the dedicated pool during the procurement audit?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_b545b29100724c1c80db2d6e0740feee",
+      "source_type": "fireflies",
+      "doc_title": "Luma HealthTech pilot capstone sync — stakeholder & business case closeout",
+      "evidence_quote": "With int8 quant plus KV prefix caching we saw median drop to ~190ms and p95 to 420ms.",
+      "generator_answer": "The meeting notes discuss specific latency metrics (median 190ms, p95 420ms) and success criteria (p95 < 500ms) for the dedicated pool, but they do not mention or define a `latency_skew_factor` for the procurement audit.",
+      "missing_phrase": "latency_skew_factor"
+    },
+    {
+      "question_id": "gld_093",
+      "question_type": "info_not_found",
+      "question": "What is the exact value of the `citrine_slack_alert_threshold` setting required in the security questionnaire for the Citrine Peak Dedicated deployment?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_1556a73d5a61460cb1998ddcdbf2cfd0",
+      "source_type": "hubspot",
+      "doc_title": "Citrine Peak Platforms",
+      "evidence_quote": "2026-02-09: Security questionnaire submitted (sec-quest-CP-01) — awaiting iso27001 evidence",
+      "generator_answer": "The document details security requirements such as SAML SSO, audit log retention (1 year), and KMS integration, as well as the submission of the security questionnaire (sec-quest-CP-01) on 2026-02-09, but it does not mention or specify any setting named `citrine_slack_alert_threshold`.",
+      "missing_phrase": "citrine_slack_alert_threshold"
+    },
+    {
+      "question_id": "gld_094",
+      "question_type": "info_not_found",
+      "question": "According to the DocketLane POC planning notes, what is the specific configurable setting for the `log_redaction_depth` parameter, and what are the valid integer values for that setting?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_dc390b8b4e7144d8872277d3cac1a7a1",
+      "source_type": "hubspot",
+      "doc_title": "DocketLane",
+      "evidence_quote": "Primary ask: hosted API in US region, audit-level request/response logs (who queried what, redaction metadata), retention controls per workspace.",
+      "generator_answer": "The DocketLane POC planning notes discuss the requirement for audit-level request/response logs with redaction metadata and a specific scope of ingesting 10k pages to test contract extraction and redaction, but they do not define a specific configurable setting called `log_redaction_depth` or list any valid integer values for such a parameter.",
+      "missing_phrase": "log_redaction_depth"
+    },
+    {
+      "question_id": "gld_095",
+      "question_type": "info_not_found",
+      "question": "What is the specific `thermal_throttle_ceiling` configuration parameter required in the canary manifest to ensure GPU stability during inference rollouts, and what is the default value mandated by the SLO Safeguard Playbook?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_5837ad2f4b244832a47cdda832ccbc1f",
+      "source_type": "confluence",
+      "doc_title": "SLO Safeguard & Canary Governance Playbook",
+      "evidence_quote": "Minimum required headroom: 25% free CPU/GPUs and 30% free memory on impacted nodes for the duration of the experiment.",
+      "generator_answer": "The SLO Safeguard & Canary Governance Playbook defines requirements for SLOs, error budgets, canary traffic ramps, capacity headroom (25% free CPU/GPU, 30% free memory), and alert rules, but it does not specify a `thermal_throttle_ceiling` parameter or any default value for thermal management configurations.",
+      "missing_phrase": "thermal_throttle_ceiling"
+    },
+    {
+      "question_id": "gld_096",
+      "question_type": "info_not_found",
+      "question": "Does the AtlasSavings POC documentation specify the exact `ocsp_spike_threshold` value that triggers automatic failover to static certs, and what is the default retry backoff for those lookups?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_b86ea5b421b84b9fbbdee654813b4b67",
+      "source_type": "slack",
+      "doc_title": "sales",
+      "evidence_quote": "OCSP/CRL lookups may need exceptions.",
+      "generator_answer": "The documents mention that OCSP/CRL lookups may need firewall exceptions to function correctly in a blocked egress environment, but they do not specify any `ocsp_spike_threshold` value or default retry backoff configuration for these lookups.",
+      "missing_phrase": "ocsp_spike_threshold"
+    },
+    {
+      "question_id": "gld_097",
+      "question_type": "info_not_found",
+      "question": "For the multi-year PTO split exception requested by Nina Wang due to medical leave, what is the specific wellness hour conversion rate that applies to the 16 hours being pushed into 2028?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_13ae1618370a4383a8043d50f22629ae",
+      "source_type": "slack",
+      "doc_title": "people-ops",
+      "evidence_quote": "Nina Wang: I have the medical documentation and can upload it to the HR portal today. Also happy to accept the 16h converted to wellness hours if a split isn't possible.",
+      "generator_answer": "The document confirms that converting hours to wellness is policy-compliant and that Nina offered to accept this if the split wasn't possible, but it does not specify a numerical conversion rate for wellness hours; the team proceeded with the multi-year split instead.",
+      "missing_phrase": "wellness hour conversion rate"
+    },
+    {
+      "question_id": "gld_098",
+      "question_type": "info_not_found",
+      "question": "Does the Dynamic Budget Reconsolidation framework specify a max_deviation_tolerance for the Adaptive Planning API payload when exporting contract-triggered forecast lines via `ap-cli`?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_0dcbdecc1b614ef882fcf1d983b50a14",
+      "source_type": "confluence",
+      "doc_title": "Dynamic Budget Reconsolidation & Contract Trigger Matrix",
+      "evidence_quote": "Sample CLI snippet to export impacted forecast lines from Adaptive Planning (for automation):",
+      "generator_answer": "The document outlines the use of `ap-cli` to export impacted forecast lines from Adaptive Planning and details the reconsolidation process, but it does not contain any specification for a `max_deviation_tolerance` parameter for the API payload.",
+      "missing_phrase": "max_deviation_tolerance"
+    },
+    {
+      "question_id": "gld_099",
+      "question_type": "info_not_found",
+      "question": "When the OpenAI Responses v11 compatibility proxy is enabled, what is the specific value for the `stream_chunk_ttl_ms` default timeout setting, and how does it interact with the `openai_v11_compat` feature flag?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_bf9f0eefafd94906a446f015c32964ac",
+      "source_type": "github",
+      "doc_title": "openai-resp-v11-proxy: stable streaming, client_seed propagation, and metadata mapper",
+      "evidence_quote": "Rollout will be staged: the feature is behind a feature flag (openai_v11_compat) and will be enabled for a subset of beta customers for one week before broader rollout.",
+      "generator_answer": "The document describes the proxy implementation, including streaming reassembly, client_seed propagation, and metadata mapping behind the `openai_v11_compat` flag, but it does not specify a `stream_chunk_ttl_ms` default timeout setting.",
+      "missing_phrase": "stream_chunk_ttl_ms"
+    },
+    {
+      "question_id": "gld_100",
+      "question_type": "info_not_found",
+      "question": "What is the specific max_gpu_clock_ghz threshold that triggers the automated canary rollback policy for EngageFlow's production model rollouts in the Redwood VPC configuration?",
+      "expected_doc_ids": [],
+      "gold_answer": "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable.",
+      "answer_facts": [
+        "The answer must state at some point that the query is not fully answerable from available documents or caveat the provided information with why it does not fully address the query. The answer may present relevant and related information to be helpful to the user however it must clearly also mention that at least some aspects are not found or answered. The answer may also simply state that the query is not answerable from the documents, this is perfectly acceptable."
+      ],
+      "source_doc_id": "dsid_ed7e8019d4294935a638df345d9dfc69",
+      "source_type": "fireflies",
+      "doc_title": "EngageFlow success standup & initial ops intake",
+      "evidence_quote": "You can pin versions in the deployment config and set rollback policies; we also do automated fallback to compatible variants if a GPU pool is constrained.",
+      "generator_answer": "The meeting discusses canary rollbacks and model version pinning, stating that Redwood does automated fallback to compatible variants if a GPU pool is constrained, but it does not specify any GPU clock speed threshold for triggering these rollbacks.",
+      "missing_phrase": "max_gpu_clock_ghz threshold"
+    }
+  ],
+  "frozen": "2026-12-14T18:10:39+00:00",
+  "hand_check": {
+    "reviewed": 25,
+    "kept": 22,
+    "dropped": 3,
+    "accept_rate": 0.88,
+    "dropped_reasons": {
+      "gld_015": "drop: judge also checks the ~420ms baseline, which the question does not ask for",
+      "gld_025": "drop: SLA part ambiguous; doc gives a 24h within-band time-to-offer target, answer says no SLA",
+      "gld_071": "drop: pilot-only use limit came from the account exec, not from the two approvers the question names"
+    },
+    "note": "dropped questions were replaced by spare candidates that passed the code checks but were not hand-checked",
+    "reviewer": "assistant (Claude) at the owner's request, verdicts accepted by the owner; not an independent human review"
+  }
+}
