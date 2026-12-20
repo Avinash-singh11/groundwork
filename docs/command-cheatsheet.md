@@ -280,3 +280,18 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `scp -i ... ubuntu@<vm-ip>:<file1> ubuntu@<vm-ip>:<file2> evals/` (laptop) | Copies several VM files in one command into a laptop folder | Fetching generated files |
 | `mkdir data\golden -Force` (laptop PowerShell) | Makes a folder; `-Force` = no error if it already exists | Before copying files into a new folder |
 | `docker run --rm ... python -I -c "...complete('generator', ...)..."` | One tiny model call through our gateway with the script's own settings | Checking a new provider/model works before a long job |
+
+### Deploy of 2026-12-20 (VM unless marked)
+
+| Command | What it does | When to use it |
+|---|---|---|
+| `git restore <file>` (laptop or VM) | Throws away uncommitted changes to that file (back to the last commit; cannot be undone) | A file was changed by accident; check `git diff <file>` first |
+| `cd ~/groundwork && git log --oneline -1 && git status --short` | Shows the commit the VM has and any local changes | Before every `git pull` on the VM |
+| `docker ps --format "table {{.Names}}\t{{.Status}}"` | Lists running containers, names and status only | Quick look at what is up |
+| `mkdir -p ~/old-results && sudo mv ~/groundwork/results/<run folder> ~/old-results/` | Moves the VM's untracked copy of a run aside (`sudo`: a container made it as root) | The run was committed from the laptop and would block `git pull` |
+| `git restore results/leaderboard.md && git pull` | Drops the VM's leaderboard edit, then downloads the new commits | After the laptop pushed new results |
+| `grep -oE '^(GEMINI\|GROQ\|CEREBRAS)_API_KEY' .env` | Prints which key names exist, never the values (`-o` = only the match, `-E` = extended pattern) | Before a deploy or run that needs the keys |
+| `GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build redis backend mcp` (in infra/) | Rebuilds the image and starts Redis, the API and the MCP server | Deploy that changes backend code or adds a service |
+| `curl -s http://127.0.0.1:8000/api/config` | Shows the commit, the default pipeline and all pipeline settings | Proof that the new code is live |
+| `curl -sN http://127.0.0.1:8000/api/ask -H 'Content-Type: application/json' -d '{"question":"<question>","pipeline":"fast"}' \| tail -c 1500` | Asks the fast pipeline and prints only the end: route, cache and step times | Smoke test; never during a run |
+| `tail -n 20 ~/eval-queue.status; tail -n 5 ~/eval-queue.log` | Last queue events and last run output | Checking the eval queue |

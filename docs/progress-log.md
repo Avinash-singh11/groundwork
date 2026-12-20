@@ -5,6 +5,21 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-12-20 - Days 10-12 deploy: new code live on the VM, eval queue started (R7, golden, R8)
+
+- Done: VM moved from 55ac58d to 815d942 (pull, Redis added, backend + mcp rebuilt); staging containers removed; `fast`
+  pipeline smoke-tested once (cache miss, route fast, stored); eval queue started 16:23 UTC. Live pipeline stays hybrid.
+- Files: none in code. Golden set frozen earlier (commit 815d942: 22 of 25 reviewed kept, 3 replaced by spares). The
+  laptop's docs/decisions.md had been overwritten by an old copy; restored from git before any commit.
+- Numbers: none from saved runs (queue still running). Smoke test only: ~4.1 s total, 3.1 s of it the answer model.
+- Problems: in the smoke test BM25 and vector search ran one after the other. Likely cause (from the code, unconfirmed):
+  the pool opens with 1 connection, so the first question after a restart waits ~50 ms. Check a later R7 trace; possible
+  fix min_size=2, only after the queue. The second smoke question (cache hit) was not run; cache-replay covers it.
+- Waiting on owner: DuckDNS token, Vercel env retype. Cerebras balance $3.76 on 2026-12-20, trial ends 2026-12-24; the
+  queue needs about $2.2-2.7 (estimate: judge ~$0.85 + Qwen answers ~$1.3-1.8).
+- Next step: `tail -n 20 ~/eval-queue.status` on the VM. If R7-fast is DONE, compare it with R3 (0.607, p50 1772 ms).
+  No git pull, rebuild or reboot on the VM until `QUEUE END`. CI (Day 13) can be built meanwhile on "go".
+
 ## 2026-12-02 - Days 10-12 code (calendar Day 11, evening): golden set drafted, trace panel, R7 + R8 code, Results page; no runs yet
 
 - Done: built and tested Days 10-12 code: golden set generator (5 types x 20, code checks, absence search), trace panel
