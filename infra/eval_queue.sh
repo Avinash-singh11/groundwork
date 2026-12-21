@@ -29,8 +29,8 @@ HEALTH=${HEALTH:-http://127.0.0.1:8000/api/health}
 TOGGLE_LIMITS=${TOGGLE_LIMITS:-1}
 NETWORK=infra_default
 HARDWARE='Oracle VM A1.Flex 4 OCPU (ARM)'
-RESUME_WAIT_S=1800
-MAX_RESUMES=30
+RESUME_WAIT_S=${RESUME_WAIT_S:-1800}
+MAX_RESUMES=${MAX_RESUMES:-30}  # a full 500 run needs more (~2.5 judge days): MAX_RESUMES=200
 
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" | tee -a "$STATUS"; }
 

@@ -1,0 +1,4 @@
+# Full 500 milestone run, run by infra/eval_queue.sh (start with MAX_RESUMES=200: the judge's daily token cap makes it
+# span ~2.5 days). The served R3 pipeline (hybrid, gemini-3.5-flash-lite) on all 500 questions; its submission.jsonl is
+# the Onyx leaderboard submission. Named R3-* (not R8-*) so the Results page does not list it as a model comparison row.
+answers R3-hybrid-fixed-full500 --slice full --pipeline hybrid
