@@ -1,0 +1,3 @@
+# R7b eval queue, run by infra/eval_queue.sh. Needs FAST_ROUTER=off in infra/.env (backend restarted by the queue).
+# R7b: the fast pipeline without the router = R3 search + R0 prompt + semantic cache + backup answer model, dev 100
+answers R7b-fast-norouter --pipeline fast

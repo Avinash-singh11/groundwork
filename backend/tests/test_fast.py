@@ -330,6 +330,32 @@ def test_fast_agent_route_without_agent_goes_fast():
     assert ev[-1][1]["route"]["path"] == "fast"
 
 
+def test_fast_router_off_takes_fast_path_with_cache():
+    svc, seen = fast_services(path="agent", agent=True)  # the agent exists but must never be used
+    svc.route = None  # FAST_ROUTER=off
+    svc.fast_config = {"router": None}
+    with TestClient(create_app(svc)) as client:
+        first = ask_fast(client, "How do we roll back perf-canary?")
+        second = ask_fast(client, "How do we roll back the perf-canary?")
+    d1, d2 = first[-1][1], second[-1][1]
+    assert d1["route"]["path"] == "fast" and d1["route"]["model"] is None and d1["route"]["cost_usd"] == 0.0
+    assert d1["llm"]["calls"] == 1  # the answer only, no router call
+    assert "route-question" not in [s["name"] for s in d1["steps"]]
+    assert seen["routes"] == 0 and seen["retrieve"][0] == (True, True)
+    assert d1["cache"]["stored"] is True and d2["cache"]["hit"] is True
+
+
+def test_fast_router_env(monkeypatch):
+    from groundwork.api import main
+
+    for value, on in (("", True), ("on", True), ("OFF", False)):
+        monkeypatch.setenv("FAST_ROUTER", value)
+        assert main.fast_router_from_env() is on
+    monkeypatch.setenv("FAST_ROUTER", "maybe")
+    with pytest.raises(SystemExit):
+        main.fast_router_from_env()
+
+
 def test_fast_slow_router_takes_fast_path(monkeypatch):
     import time as _time
 

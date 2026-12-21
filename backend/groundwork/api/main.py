@@ -33,6 +33,8 @@ still failing: only supported sentences are kept, or the answer is refused when 
 Day 10: `done` (and `error`) carry `steps`, every traced step with its start and duration, for the UI's trace panel.
 Day 11 (R7): pipeline "fast" = semantic cache (Redis) -> router (small model) -> fast path (the R3 search with BM25 and
 vector search in parallel, one answer call with a backup model) or the R5b agent. `done` adds `route` and `cache`.
+R7b: env FAST_ROUTER=off turns the router off: every "fast" question takes the fast path (R7 showed the router on the
+critical path, ~+0.5 s to the first token, and its agent path below R3 on the questions it picked).
 Day 12 (R8): field "answerer" (hybrid pipeline only) names another answer model from configs/models.yaml r8_answerers.
 
 Run on the VM (inside infra/): docker compose up -d --build backend
@@ -255,12 +257,14 @@ def build_services() -> Services:
         r = redis.Redis.from_url(redis_url, socket_timeout=2, socket_connect_timeout=2)
         r.ping()
         cache = semantic.SemanticCache(r)
+    router_on = fast_router_from_env()
     fast_config = {**config, "pipeline": "fast", "parallel_search": "BM25 on a 2nd connection next to embed+vector",
                    "cache": ({"store": "redis", "threshold": cache.threshold, "max_entries": cache.max_entries,
                               "ttl_s": cache.ttl_s, "embedding": vector.MODEL_REPO} if cache else None),
-                   "router": router.model(), "paths": {"fast": "R3 search + R0 prompt, answerer backup "
-                                                               f"{gateway.FALLBACKS.get(gateway.resolve(ANSWERER))}",
-                                                       "agent": "R5b agent" if agent else None}}
+                   "router": router.model() if router_on else None,
+                   "paths": {"fast": "R3 search + R0 prompt, answerer backup "
+                                     f"{gateway.FALLBACKS.get(gateway.resolve(ANSWERER))}",
+                             "agent": "R5b agent" if agent and router_on else None}}
 
     default = os.environ.get("PIPELINE", "hybrid").strip() or "hybrid"
     if default not in PIPELINES or (default == "agent" and agent is None):
@@ -271,7 +275,16 @@ def build_services() -> Services:
                     agent=agent, agent_config=agent_config, default_pipeline=default, verify=verify,
                     guarded_config=guarded_config,
                     stream_model=lambda msgs, model, fallback: gateway.Stream(model, msgs, fallback=fallback),
-                    embed=enc.encode_query, cache=cache, route=router.route, fast_config=fast_config)
+                    embed=enc.encode_query, cache=cache, route=router.route if router_on else None,
+                    fast_config=fast_config)
+
+
+def fast_router_from_env() -> bool:
+    """FAST_ROUTER: "on" (default, the R7 run) or "off" (R7b: no router, every question takes the fast path)."""
+    value = os.environ.get("FAST_ROUTER", "on").strip().lower() or "on"
+    if value not in ("on", "off"):
+        raise SystemExit(f"FAST_ROUTER={value!r}: use on or off")
+    return value == "on"
 
 
 def ms(seconds: float) -> float:
@@ -433,7 +446,9 @@ def fast_answer_events(svc: Services, root: Any, question: str, history: list[di
     with step(root, "embed-query", "embedding", input=question, model="bge-small-en-v1.5") as obs:
         qvec = np.asarray(svc.embed(question), dtype=np.float32)
         obs.update(output={"dimensions": int(qvec.shape[0])})
-    ns = semantic.namespace(os.environ.get("GIT_COMMIT", "unknown"), "fast", gateway.resolve(ANSWERER))
+    # Router on/off answer differently (agent path or not), so their cached answers are kept apart.
+    ns = semantic.namespace(os.environ.get("GIT_COMMIT", "unknown"), "fast" if svc.route else "fast-norouter",
+                            gateway.resolve(ANSWERER))
     cache_rec: dict = {"enabled": svc.cache is not None and not history, "hit": False}
     if cache_rec["enabled"]:
         with step(root, "cache-lookup", "span", input=question,
@@ -456,40 +471,49 @@ def fast_answer_events(svc: Services, root: Any, question: str, history: list[di
     # thrown away; if the router is slower than ROUTER_DEADLINE_S, the question takes the fast path.
     from groundwork.llm.router import Route
 
-    route_obs = root.start_observation(name="route-question", as_type="generation", input=question,
-                                       model=svc.fast_config.get("router", "").split("/", 1)[-1])
-    box: dict = {}
-
-    def run_router() -> None:
-        try:
-            box["route"] = svc.route(question)
-        except Exception as e:  # router.route already turns call failures into the fast path; this is a backstop
-            box["route"] = Route("fast", "router failed: fast path by default", None, type(e).__name__)
-
-    router_started = time.perf_counter()
-    router_thread = threading.Thread(target=run_router, name="router", daemon=True)
-    router_thread.start()
-    try:
+    if svc.route is None:  # R7b (FAST_ROUTER=off): no router call, no route step; the search starts at once
         with step(root, "retrieve-documents", "retriever", input=question,
-                  metadata={**svc.config, "parallel": True, "speculative": "runs while the router decides"}) as obs:
+                  metadata={**svc.config, "parallel": True}) as obs:
             hits, docs = svc.retrieve(question, obs, qvec=qvec, parallel=True)
             obs.update(output=[{"doc_id": h["doc_id"], "title": h["title"]} for h in hits])
         retrieve_s = time.perf_counter() - t0
-    finally:
-        router_thread.join(max(0.0, ROUTER_DEADLINE_S - (time.perf_counter() - router_started)))
-        r = box.get("route") or Route("fast", f"router slower than {ROUTER_DEADLINE_S} s: fast path", None, "timeout")
-        if r.path == "agent" and svc.agent is None:
-            r.path, r.reason = "fast", "agent not enabled on this server: fast path"
-        route_obs.update(output={"path": r.path, "reason": r.reason},
-                         **({"usage_details": usage(r.llm),
-                             "cost_details": {"total": r.llm.cost_usd} if r.llm.cost_usd is not None else None}
-                            if r.llm else {}),
-                         **({"level": "WARNING", "status_message": r.reason, "metadata": {"router_error": r.error}}
-                            if r.error else {}))
-        route_obs.end()
+        r = Route("fast", "router off: every question takes the fast path", None)
+    else:
+        route_obs = root.start_observation(name="route-question", as_type="generation", input=question,
+                                           model=svc.fast_config.get("router", "").split("/", 1)[-1])
+        box: dict = {}
+
+        def run_router() -> None:
+            try:
+                box["route"] = svc.route(question)
+            except Exception as e:  # router.route already turns call failures into the fast path; a backstop
+                box["route"] = Route("fast", "router failed: fast path by default", None, type(e).__name__)
+
+        router_started = time.perf_counter()
+        router_thread = threading.Thread(target=run_router, name="router", daemon=True)
+        router_thread.start()
+        try:
+            with step(root, "retrieve-documents", "retriever", input=question,
+                      metadata={**svc.config, "parallel": True, "speculative": "runs while the router decides"}) as obs:
+                hits, docs = svc.retrieve(question, obs, qvec=qvec, parallel=True)
+                obs.update(output=[{"doc_id": h["doc_id"], "title": h["title"]} for h in hits])
+            retrieve_s = time.perf_counter() - t0
+        finally:
+            router_thread.join(max(0.0, ROUTER_DEADLINE_S - (time.perf_counter() - router_started)))
+            r = box.get("route") or Route("fast", f"router slower than {ROUTER_DEADLINE_S} s: fast path", None,
+                                          "timeout")
+            if r.path == "agent" and svc.agent is None:
+                r.path, r.reason = "fast", "agent not enabled on this server: fast path"
+            route_obs.update(output={"path": r.path, "reason": r.reason},
+                             **({"usage_details": usage(r.llm),
+                                 "cost_details": {"total": r.llm.cost_usd} if r.llm.cost_usd is not None else None}
+                                if r.llm else {}),
+                             **({"level": "WARNING", "status_message": r.reason,
+                                 "metadata": {"router_error": r.error}} if r.error else {}))
+            route_obs.end()
     route_rec = {"path": r.path, "reason": r.reason, "model": svc.fast_config.get("router"), "error": r.error,
                  "tokens": (r.llm.input_tokens + r.llm.output_tokens) if r.llm else 0,
-                 "cost_usd": r.llm.cost_usd if r.llm else None}
+                 "cost_usd": r.llm.cost_usd if r.llm else (0.0 if svc.route is None else None)}
 
     sources: list[dict] = []
     answer_parts: list[str] = []
@@ -750,7 +774,7 @@ def create_app(services: Services | None = None, limiter: RateLimiter | None = N
                 "answerer": gateway.resolve(ANSWERER), "provider": PROVIDER,
                 "pipelines": {"hybrid": svc.config, **({"guarded": svc.guarded_config} if svc.verify else {}),
                               **({"agent": svc.agent_config} if svc.agent else {}),
-                              **({"fast": svc.fast_config} if svc.route and svc.embed else {})},
+                              **({"fast": svc.fast_config} if svc.embed else {})},
                 "r8_answerers": gateway.R8_ANSWERERS if svc.stream_model else []}
 
     def rate_limit(req: AskRequest, request: Request) -> None:
@@ -769,7 +793,7 @@ def create_app(services: Services | None = None, limiter: RateLimiter | None = N
             raise HTTPException(status_code=400, detail="The agent pipeline is not enabled on this server.")
         if req.pipeline == "guarded" and app.state.svc.verify is None:
             raise HTTPException(status_code=400, detail="The guarded pipeline is not enabled on this server.")
-        if req.pipeline == "fast" and (app.state.svc.route is None or app.state.svc.embed is None):
+        if req.pipeline == "fast" and app.state.svc.embed is None:  # the router is optional (FAST_ROUTER)
             raise HTTPException(status_code=400, detail="The fast pipeline is not enabled on this server.")
         if req.answerer is not None:
             if (req.pipeline or app.state.svc.default_pipeline) != "hybrid":

@@ -62,6 +62,8 @@ services:
       PIPELINE: ${PIPELINE:-hybrid}
       # Day 11 (R7): the semantic cache of the "fast" pipeline
       REDIS_URL: redis://redis:6379/0
+      # R7b: on = the router picks fast path or agent (the R7 run); off = every "fast" question takes the fast path
+      FAST_ROUTER: ${FAST_ROUTER:-on}
     volumes:
       - ${HOME}/hf-cache:/root/.cache/huggingface   # bge query encoder, already downloaded on Day 4
     ports:
