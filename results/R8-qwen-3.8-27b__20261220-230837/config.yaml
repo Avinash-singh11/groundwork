@@ -1,0 +1,16 @@
+run_id: "R8-qwen-3.8-27b"
+retriever: "API pipeline hybrid"
+k: 10
+slice: "dev"
+limit: 0
+per_type: 0
+probe_seed: null
+answerer: "cerebras/qwen-3.8-27b"
+judge: "cerebras/gpt-oss-120b"
+max_doc_chars: 8000
+hardware: "Oracle VM A1.Flex 4 OCPU (ARM)"
+warmup_queries: 0
+api: "http://backend:8000"
+pipeline: "hybrid"
+answerer_override: "cerebras/qwen-3.8-27b"
+server: {"default_pipeline": "hybrid", "commit": "815d942", "answerer": "gemini/gemini-3.5-flash-lite", "provider": "Google AI Studio, free tier", "pipelines": {"hybrid": {"retriever": "hybrid-fixed", "k": 10, "depth_per_list": 50, "rrf_k": 60, "ef_search": 250, "reranker": null, "embedding_model": "BAAI/bge-small-en-v1.5"}, "guarded": {"retriever": "hybrid-fixed", "k": 10, "depth_per_list": 50, "rrf_k": 60, "ef_search": 250, "reranker": null, "embedding_model": "BAAI/bge-small-en-v1.5", "pipeline": "guarded", "prompt": "answer.py GUARDED_SYSTEM_PROMPT (R6)", "verifier": "groq/openai/gpt-oss-120b", "max_attempts": 2, "min_quote_words": 5, "short_quote_rule": "whole document line, at least 2 words", "quote_match": "exact after case/space/punctuation normalising", "on_final_failure": "keep supported sentences; none left -> refuse"}, "agent": {"pipeline": "agent", "retriever": "hybrid-fixed via MCP tools (no reranker)", "k": 10, "anchor": "search_all on the question as asked (= the R3 search)", "fusion": "anchored: anchor top 5 kept, then RRF k60 over all searches", "query_guard": "quoted names not seen and OR/AND removed", "budget": {"max_searches": 3, "max_llm_calls": 4, "max_plan_rounds": 2, "deadline_s": 30.0}, "planner": "gemini/gemini-3.5-flash-lite", "mcp_url": "http://mcp:8001/mcp"}, "fast": {"retriever": "hybrid-fixed", "k": 10, "depth_per_list": 50, "rrf_k": 60, "ef_search": 250, "reranker": null, "embedding_model": "BAAI/bge-small-en-v1.5", "pipeline": "fast", "parallel_search": "BM25 on a 2nd connection next to embed+vector", "cache": {"store": "redis", "threshold": 0.92, "max_entries": 2000, "ttl_s": 604800, "embedding": "BAAI/bge-small-en-v1.5"}, "router": "groq/openai/gpt-oss-20b", "paths": {"fast": "R3 search + R0 prompt, answerer backup cerebras/qwen-3.8-27b", "agent": "R5b agent"}}}, "r8_answerers": ["gemini/gemini-3.5-flash-lite", "cerebras/qwen-3.8-27b", "gemini/gemini-3.1-flash-lite"]}

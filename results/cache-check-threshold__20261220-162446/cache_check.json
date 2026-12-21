@@ -1,0 +1,271 @@
+{
+  "questions": 200,
+  "dev": 100,
+  "golden": 100,
+  "encoder": "bge-small-en-v1.5",
+  "max_distinct_similarity": 0.7870755195617676,
+  "closest_pair": [
+    "What is the specific `thermal_throttle_ceiling` configuration parameter required in the canary manifest to ensure GPU stability during inference rollouts, and what is the default value mandated by the SLO Safeguard Playbook?",
+    "What is the specific max_gpu_clock_ghz threshold that triggers the automated canary rollback policy for EngageFlow's production model rollouts in the Redwood VPC configuration?"
+  ],
+  "top_distinct_pairs": [
+    {
+      "similarity": 0.7870755195617676,
+      "a": "What is the specific `thermal_throttle_ceiling` configuration parameter required in the canary manifest to ensure GPU stability during inference rollouts, and what is the default value mandated by the SLO Safeguard Playbook?",
+      "b": "What is the specific max_gpu_clock_ghz threshold that triggers the automated canary rollback policy for EngageFlow's production model rollouts in the Redwood VPC configuration?"
+    },
+    {
+      "similarity": 0.7849253416061401,
+      "a": "During the mid-pilot performance scrub with SummitBridge Health, what was the improvement in p95 latency for the Redwood hosted configuration compared to the incumbent provider's baseline?",
+      "b": "For the mid-market SaaS customer evaluating a migration to Redwood Dedicated infrastructure, what was the specific p95 latency target established for the agent-assist chat function during their January discovery call?"
+    },
+    {
+      "similarity": 0.7843371033668518,
+      "a": "During the canary deployment of kernel patch r9712 on 2026-03-11, why did long-lived chat sessions with sticky KV experience sporadic memory growth despite no customer-facing errors, and what specific temporary mitigation was applied to the '/chat/stream' route to address the associated tail latency spikes?",
+      "b": "During the runtime v3 canary deployment in eu-west-2, the 95th percentile latency SLO was failing due to node churn. What was identified as the root cause of the node OOMs, what specific memory configuration change did the infra team implement to mitigate it, and what additional monitoring metrics did the runtime engineer add to the canary environment?"
+    },
+    {
+      "similarity": 0.7835879325866699,
+      "a": "According to the telemetry runbook, if a post-merge canary failure is caused by sampling or cardinality issues leading to a cost spike, what specific environment variable and value should be set in the runtime to enable the rate-limiting fallback, and who is the primary owner of the TGS process?",
+      "b": "During the runtime v3 canary deployment in eu-west-2, the 95th percentile latency SLO was failing due to node churn. What was identified as the root cause of the node OOMs, what specific memory configuration change did the infra team implement to mitigate it, and what additional monitoring metrics did the runtime engineer add to the canary environment?"
+    },
+    {
+      "similarity": 0.7828593850135803,
+      "a": "In the context of the Redwood tenant-aware feature switch rollout, what are the specific latency and SLO burn thresholds that trigger an automatic rollback, and which Slack channel should operators use to notify stakeholders during the rollback orchestration process?",
+      "b": "What is the specific max_gpu_clock_ghz threshold that triggers the automated canary rollback policy for EngageFlow's production model rollouts in the Redwood VPC configuration?"
+    }
+  ],
+  "paraphrases": [
+    {
+      "question_id": "qst_0281",
+      "question": "In the GPU reservation proposal for a pharma company with nightly model scoring and some real time triage traffic, what was the estimated cache warmup cost expressed in token hours for the smallest configuration?",
+      "paraphrase": "For the smallest configuration in the pharma GPU reservation proposal involving nightly model scoring and real-time triage, what is the token-hour cost for cache warmup?",
+      "similarity": 0.975314736366272
+    },
+    {
+      "question_id": "qst_0350",
+      "question": "Why did Northpeak Search see their Dedicated Burst Usage billed higher than expected, and how do we prevent retry attempts from double-counting burst GPU-seconds now?",
+      "paraphrase": "What is the cause of the higher-than-expected Dedicated Burst Usage charges for Northpeak Search, and what steps can we take to stop retry attempts from resulting in double-counted burst GPU-seconds?",
+      "similarity": 0.9733195900917053
+    },
+    {
+      "question_id": "qst_0296",
+      "question": "Who on the team committed to producing a short animated demo to embed in the upcoming renewal business review materials, and what was the demo supposed to showcase?",
+      "paraphrase": "For the upcoming renewal business review materials, which team member agreed to create a short animated demo, and what content was it intended to feature?",
+      "similarity": 0.9582520723342896
+    },
+    {
+      "question_id": "qst_0499",
+      "question": "For the `profiling.signals` Kafka topic used by trace-orch and fidelity-proxy, what are the current production settings (partition count and message retention time), and where can I find the approval/change record for the most recent update?",
+      "paraphrase": "Where can I locate the change/approval log for the latest modification to the production configuration of the `profiling.signals` Kafka topic (specifically its partition count and message retention period), which is consumed by trace-orch and fidelity-proxy?",
+      "similarity": 0.9589546322822571
+    },
+    {
+      "question_id": "qst_0330",
+      "question": "What trace job ID did they queue for the prefetch triage, and where did cheng say he would upload the perf artifacts for it?",
+      "paraphrase": "Can you let me know the trace job ID that was queued for the prefetch triage, as well as where cheng stated he'd be uploading its perf artifacts?",
+      "similarity": 0.9846255779266357
+    },
+    {
+      "question_id": "qst_0379",
+      "question": "If a Private upgrade fails on a Postgres migration lock timeout, what is the recommended operator path to recover or roll back, and what upgrade artifacts and audit events need to be captured for change management?",
+      "paraphrase": "For change management purposes, when a Postgres migration lock timeout causes a Private upgrade to fail, which upgrade artifacts and audit events must be preserved, and what is the recommended operator procedure for rolling back or recovering?",
+      "similarity": 0.9773097634315491
+    },
+    {
+      "question_id": "qst_0114",
+      "question": "For the ClearSight Health pilot discussions with Redwood, what specific types of patient-related data did their security lead say should be treated as PHI for this integration?",
+      "paraphrase": "In the ClearSight Health pilot talks with Redwood, which patient-related data categories did the Redwood security lead specify as needing to be handled as PHI for the integration?",
+      "similarity": 0.9603718519210815
+    },
+    {
+      "question_id": "qst_0109",
+      "question": "What was the performance threshold for short requests that the solo iOS founder said would convince them to buy after a demo?",
+      "paraphrase": "During the demo, what was the performance threshold for short requests that the solo iOS founder stated would be required to convince them to make a purchase?",
+      "similarity": 0.9885376691818237
+    },
+    {
+      "question_id": "qst_0480",
+      "question": "What are the major departments listed in the company's high-level organization?",
+      "paraphrase": "Which main divisions appear in the firm's top-tier org chart?",
+      "similarity": 0.7140061259269714
+    },
+    {
+      "question_id": "qst_0301",
+      "question": "During the 2025-02-10 capacity incident, what two thresholds should trigger noisy-tenant detection in the runbook update, and how long were SLA targets breached?",
+      "paraphrase": "For the runbook update relating to the 2025-02-10 capacity incident, how much time did the SLA targets get breached, and what are the two thresholds that should initiate noisy-tenant detection?",
+      "similarity": 0.9810416102409363
+    },
+    {
+      "question_id": "qst_0400",
+      "question": "For a shadow evaluation running in a private deployment using an evaluator sidecar, what fields are required in each shadow probe telemetry record, and which run-lifecycle telemetry events must the evaluator emit?",
+      "paraphrase": "In the context of a private deployment using an evaluator sidecar for shadow evaluation, please specify the mandatory fields for each shadow probe telemetry record as well as the required run-lifecycle telemetry events that the evaluator must emit.",
+      "similarity": 0.9579921960830688
+    },
+    {
+      "question_id": "qst_0392",
+      "question": "During the us-east canary that normalized/rotated the session cookie domain for cross-subdomain routing, long-poll streaming clients started losing their pinned model version and getting routed to a fallback model. What was the root cause in the edge/session-manager flow, and what immediate mitigations were applied (platform-side and customer-side)?",
+      "paraphrase": "In the us-east canary deployment where the session cookie domain was normalized or rotated to support cross-subdomain routing, how did long-poll streaming clients begin losing their pinned model version and getting rerouted to a fallback model? Please explain the root cause within the edge/session-manager flow and list the immediate mitigations implemented by both the platform and the customer.",
+      "similarity": 0.9801808595657349
+    },
+    {
+      "question_id": "qst_0457",
+      "question": "Do I need approval to add a large planter or wall mounted art in a Redwood office, and what details should I include in the request?",
+      "paraphrase": "For a Redwood office, if I want to install wall-mounted art or a large planter, is approval required, and what specific details need to be included in the request?",
+      "similarity": 0.9741693735122681
+    },
+    {
+      "question_id": "qst_0077",
+      "question": "What is the three-step message sequence used for the new cross-language streaming startup handshake in the SDKs?",
+      "paraphrase": "For the SDKs, can you describe the 3-message sequence required for the new cross-language streaming startup handshake?",
+      "similarity": 0.9701591730117798
+    },
+    {
+      "question_id": "qst_0489",
+      "question": "In the `observability-pack` status page component registry, what Slack channel is listed as the ownership contact for the **Hosted API - Streaming (us-east)** component?",
+      "paraphrase": "Who is listed as the ownership contact in the `observability-pack` status page component registry, and specifically, which Slack channel is associated with the **Hosted API - Streaming (us-east)** component?",
+      "similarity": 0.9898224472999573
+    },
+    {
+      "question_id": "qst_0183",
+      "question": "What are the specific gate thresholds used to automatically decide whether a compressed model variant is allowed, canaried, or blocked, including the limits for chat similarity drop, code pass rate change, retrieval embedding quality, and acceptable latency and cost changes?",
+      "paraphrase": "Can you list the exact gateway cutoffs that determine if a compressed version of the model is rejected, moved to canary, or approved? Specifically, I need the defined ranges for how much chat similarity can decrease, the change in code pass rate, retrieval embedding quality, and the permitted variations in latency and cost.",
+      "similarity": 0.7935200929641724
+    },
+    {
+      "question_id": "qst_0095",
+      "question": "What are the five synthetic workload templates defined for the repeatable probe harness that compares competitor model endpoints across regions?",
+      "paraphrase": "Can you list the five synthetic workload templates used by the repeatable probe harness to benchmark competitor model endpoints across different regions?",
+      "similarity": 0.9814400672912598
+    },
+    {
+      "question_id": "qst_0076",
+      "question": "Why are some newly created Okta provisioned users getting a 403 when accessing the model observability metrics or dashboard, and what was the underlying type mismatch causing the missing role mapping?",
+      "paraphrase": "What underlying type mismatch caused the missing role mapping, resulting in newly created Okta provisioned users receiving 403 errors when accessing the model observability dashboard or metrics?",
+      "similarity": 0.983742356300354
+    },
+    {
+      "question_id": "qst_0342",
+      "question": "Our Key Management Standard says we must not cache plaintext DEKs, but ADR-007 allows a short-lived in-memory DEK cache. What is the actual policy we should follow, and how should we describe DEK caching and KMS outage behavior in customer-facing rotation materials?",
+      "paraphrase": "ADR-007 permits caching DEKs in memory for a brief period, which conflicts with the Key Management Standard's ban on plaintext DEK caching. Which policy takes precedence, and what should be included in client-facing documentation regarding KMS outages and DEK caching during rotation?",
+      "similarity": 0.9429724216461182
+    },
+    {
+      "question_id": "qst_0033",
+      "question": "In the security review meeting about private cloud upgrades for a financial services customer, what was the stated minimum audit log retention period they wanted?",
+      "paraphrase": "During the security review for the financial services customer's private cloud upgrades, what is the minimum audit log retention period they specified?",
+      "similarity": 0.9645023345947266
+    },
+    {
+      "question_id": "qst_0382",
+      "question": "In the Feb 12, 2026 incident where daily usage exports briefly overstated output tokens (while invoices stayed correct), what was the root cause and what mitigation + follow-up steps were taken to prevent a repeat?",
+      "paraphrase": "For the incident on Feb 12, 2026, where invoices remained accurate but daily usage exports temporarily showed inflated output token counts, what follow-up actions and mitigations were implemented to stop it from happening again, and what was identified as the root cause?",
+      "similarity": 0.9292705059051514
+    },
+    {
+      "question_id": "qst_0239",
+      "question": "For the fintech prospect doing merchant reconciliation and dispute handling, what are the specific compliance items their ops and security teams said must be in place before moving past the pilot phase?",
+      "paraphrase": "Which compliance requirements did the operations and security teams identify as mandatory before advancing beyond the pilot phase for the fintech prospect focused on merchant reconciliation and dispute resolution?",
+      "similarity": 0.91353440284729
+    },
+    {
+      "question_id": "qst_0430",
+      "question": "Does the Hosted AWS Marketplace SKU support customer-managed KMS keys (BYOK)?",
+      "paraphrase": "For the Hosted AWS Marketplace SKU, can customers use their own BYOK KMS keys?",
+      "similarity": 0.9596449136734009
+    },
+    {
+      "question_id": "qst_0099",
+      "question": "What was the temporary mitigation applied to the internal load balancer serving the gen-infer VIPs around 03:40 UTC that immediately reduced TCP retransmits?",
+      "paraphrase": "Around 03:40 UTC, which temporary mitigation on the internal load balancer for the gen-infer VIPs caused an immediate drop in TCP retransmits?",
+      "similarity": 0.98075932264328
+    },
+    {
+      "question_id": "qst_0014",
+      "question": "In the on-prem private upgrade deep dive with an air-gapped healthcare customer, what did they describe as their current rollback approach when an upgrade goes wrong?",
+      "paraphrase": "During the detailed session on on-prem private upgrades for an air-gapped healthcare client, how did they explain their existing method for rolling back if an upgrade fails?",
+      "similarity": 0.9015687108039856
+    },
+    {
+      "question_id": "qst_0337",
+      "question": "In the resilient streaming schema proposal, what resume success rate is targeted in the success metrics and what resume_success_rate threshold would trigger a rollback during rollout?",
+      "paraphrase": "During the rollout of the resilient streaming schema proposal, what is the success rate target specified in the success metrics, and what value for the resume_success_rate serves as the threshold for triggering a rollback?",
+      "similarity": 0.9808551073074341
+    },
+    {
+      "question_id": "qst_0041",
+      "question": "In the security review call about buying an LLM inference service through AWS Marketplace, what was said about whether cross-region failover is enabled by default for the hosted endpoint?",
+      "paraphrase": "During the security review meeting concerning the AWS Marketplace procurement of an LLM inference service, did they mention if the hosted endpoint has cross-region failover turned on by default?",
+      "similarity": 0.9735463857650757
+    },
+    {
+      "question_id": "qst_0036",
+      "question": "What telemetry events and alert threshold are required to monitor streaming responses when a downstream tool call fails but the system continues with degraded output?",
+      "paraphrase": "If a downstream tool call fails but the system proceeds to deliver degraded output, what alert threshold and telemetry events should be used to monitor the streaming responses?",
+      "similarity": 0.9838981628417969
+    },
+    {
+      "question_id": "qst_0030",
+      "question": "In the Console feature that compares canary or A-B cohorts and links metric anomalies to request traces, what customer tiers are allowed into the beta via a feature flag gate?",
+      "paraphrase": "Which customer tiers are granted access to the beta for the Console feature that associates metric anomalies with request traces while comparing A-B or canary cohorts, as controlled by a feature flag?",
+      "similarity": 0.9530087113380432
+    },
+    {
+      "question_id": "qst_0469",
+      "question": "What noise range is considered normal in the company cafeteria during the day, and what short-term maximum is allowed at lunch?",
+      "paraphrase": "How loud is the typical daytime noise level in the company cafeteria, and what is the peak short-term limit during lunch?",
+      "similarity": 0.9257824420928955
+    }
+  ],
+  "paraphrase_similarity_min": 0.7140061259269714,
+  "paraphrase_similarity_median": 0.9717393815517426,
+  "generator": "cerebras/qwen-3.8-27b",
+  "thresholds": [
+    {
+      "threshold": 0.85,
+      "false_hit_pairs": 0,
+      "paraphrase_hit_rate": 0.933
+    },
+    {
+      "threshold": 0.88,
+      "false_hit_pairs": 0,
+      "paraphrase_hit_rate": 0.933
+    },
+    {
+      "threshold": 0.9,
+      "false_hit_pairs": 0,
+      "paraphrase_hit_rate": 0.933
+    },
+    {
+      "threshold": 0.92,
+      "false_hit_pairs": 0,
+      "paraphrase_hit_rate": 0.867
+    },
+    {
+      "threshold": 0.94,
+      "false_hit_pairs": 0,
+      "paraphrase_hit_rate": 0.8
+    },
+    {
+      "threshold": 0.95,
+      "false_hit_pairs": 0,
+      "paraphrase_hit_rate": 0.767
+    },
+    {
+      "threshold": 0.96,
+      "false_hit_pairs": 0,
+      "paraphrase_hit_rate": 0.6
+    },
+    {
+      "threshold": 0.97,
+      "false_hit_pairs": 0,
+      "paraphrase_hit_rate": 0.533
+    },
+    {
+      "threshold": 0.98,
+      "false_hit_pairs": 0,
+      "paraphrase_hit_rate": 0.333
+    }
+  ],
+  "threshold_in_code": 0.92
+}

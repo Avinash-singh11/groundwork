@@ -1,0 +1,192 @@
+{
+  "run_folder": "R7-fast__20261220-162452",
+  "config": {
+    "run_id": "R7-fast",
+    "retriever": "API pipeline fast",
+    "k": 10,
+    "slice": "dev",
+    "limit": 0,
+    "per_type": 0,
+    "probe_seed": null,
+    "answerer": "gemini/gemini-3.5-flash-lite",
+    "judge": "cerebras/gpt-oss-120b",
+    "max_doc_chars": 8000,
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+    "warmup_queries": 0,
+    "api": "http://backend:8000",
+    "pipeline": "fast",
+    "answerer_override": null,
+    "server": {
+      "default_pipeline": "hybrid",
+      "commit": "815d942",
+      "answerer": "gemini/gemini-3.5-flash-lite",
+      "provider": "Google AI Studio, free tier",
+      "pipelines": {
+        "hybrid": {
+          "retriever": "hybrid-fixed",
+          "k": 10,
+          "depth_per_list": 50,
+          "rrf_k": 60,
+          "ef_search": 250,
+          "reranker": null,
+          "embedding_model": "BAAI/bge-small-en-v1.5"
+        },
+        "guarded": {
+          "retriever": "hybrid-fixed",
+          "k": 10,
+          "depth_per_list": 50,
+          "rrf_k": 60,
+          "ef_search": 250,
+          "reranker": null,
+          "embedding_model": "BAAI/bge-small-en-v1.5",
+          "pipeline": "guarded",
+          "prompt": "answer.py GUARDED_SYSTEM_PROMPT (R6)",
+          "verifier": "groq/openai/gpt-oss-120b",
+          "max_attempts": 2,
+          "min_quote_words": 5,
+          "short_quote_rule": "whole document line, at least 2 words",
+          "quote_match": "exact after case/space/punctuation normalising",
+          "on_final_failure": "keep supported sentences; none left -> refuse"
+        },
+        "agent": {
+          "pipeline": "agent",
+          "retriever": "hybrid-fixed via MCP tools (no reranker)",
+          "k": 10,
+          "anchor": "search_all on the question as asked (= the R3 search)",
+          "fusion": "anchored: anchor top 5 kept, then RRF k60 over all searches",
+          "query_guard": "quoted names not seen and OR/AND removed",
+          "budget": {
+            "max_searches": 3,
+            "max_llm_calls": 4,
+            "max_plan_rounds": 2,
+            "deadline_s": 30.0
+          },
+          "planner": "gemini/gemini-3.5-flash-lite",
+          "mcp_url": "http://mcp:8001/mcp"
+        },
+        "fast": {
+          "retriever": "hybrid-fixed",
+          "k": 10,
+          "depth_per_list": 50,
+          "rrf_k": 60,
+          "ef_search": 250,
+          "reranker": null,
+          "embedding_model": "BAAI/bge-small-en-v1.5",
+          "pipeline": "fast",
+          "parallel_search": "BM25 on a 2nd connection next to embed+vector",
+          "cache": {
+            "store": "redis",
+            "threshold": 0.92,
+            "max_entries": 2000,
+            "ttl_s": 604800,
+            "embedding": "BAAI/bge-small-en-v1.5"
+          },
+          "router": "groq/openai/gpt-oss-20b",
+          "paths": {
+            "fast": "R3 search + R0 prompt, answerer backup cerebras/qwen-3.8-27b",
+            "agent": "R5b agent"
+          }
+        }
+      },
+      "r8_answerers": [
+        "gemini/gemini-3.5-flash-lite",
+        "cerebras/qwen-3.8-27b",
+        "gemini/gemini-3.1-flash-lite"
+      ]
+    }
+  },
+  "metrics": {
+    "n_questions": 100,
+    "overall": 0.5785287267080745,
+    "correctness": 0.67,
+    "completeness": 0.6312466754260232,
+    "answer_doc_recall": 0.641548463356974,
+    "extra_docs_per_question": 0.6170212765957447,
+    "overall_by_type": {
+      "basic": 0.7705,
+      "completeness": 0.0815,
+      "conflicting_info": 0.8071,
+      "constrained": 0.7701,
+      "high_level": 0.0,
+      "info_not_found": 1.0,
+      "intra_document_reasoning": 0.75,
+      "miscellaneous": 0.6875,
+      "project_related": 0.4785,
+      "semantic": 0.2453
+    },
+    "latency_ms_p50": 2883.0,
+    "latency_ms_p95": 8983.679999999998,
+    "answer_ms_p50": null,
+    "ttft_ms_p50": 2112.15,
+    "ttft_ms_p95": 7070.494999999999,
+    "retrieval_recall": 0.6708037825059102,
+    "llm_calls_per_question": 2.12,
+    "searches_per_question": 3.0,
+    "agent_stop_reasons": {
+      "search-budget": 12
+    },
+    "agent_fallbacks": 0,
+    "fast": {
+      "paths": {
+        "agent": 12,
+        "fast": 88
+      },
+      "overall_by_path": {
+        "agent": 0.3491,
+        "fast": 0.6098
+      },
+      "latency_ms_p50_by_path": {
+        "agent": 8522.9,
+        "fast": 2673.3500000000004
+      },
+      "router_errors": 0,
+      "cache_hits": 0,
+      "cache_best_similarity_max": 0.776,
+      "paths_by_type": {
+        "basic": {
+          "fast": 34,
+          "agent": 1
+        },
+        "completeness": {
+          "agent": 3,
+          "fast": 1
+        },
+        "conflicting_info": {
+          "fast": 4
+        },
+        "constrained": {
+          "fast": 5,
+          "agent": 1
+        },
+        "high_level": {
+          "agent": 1,
+          "fast": 1
+        },
+        "info_not_found": {
+          "fast": 4
+        },
+        "intra_document_reasoning": {
+          "fast": 8
+        },
+        "miscellaneous": {
+          "fast": 4
+        },
+        "project_related": {
+          "agent": 5,
+          "fast": 3
+        },
+        "semantic": {
+          "fast": 24,
+          "agent": 1
+        }
+      }
+    },
+    "answer_fallbacks": 0,
+    "answer_cost_usd_per_question": 0.0058340855,
+    "judge_calls_total": 602,
+    "judge_tokens_total": 463865,
+    "judge_tokens_per_question": 4638.65,
+    "judge_output_tokens_total": 120152,
+    "judge_cost_usd_total": 0.21041355
+  }
+}

@@ -1,0 +1,1 @@
+python evals/run_answers.py --run-id R8-qwen-3.8-27b --api http://backend:8000 --hardware Oracle VM A1.Flex 4 OCPU (ARM) --pipeline hybrid --answerer cerebras/qwen-3.8-27b

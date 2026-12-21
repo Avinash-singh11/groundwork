@@ -1,0 +1,194 @@
+{
+  "api": "http://backend:8000",
+  "r7_run": "R7-fast__20261220-162452",
+  "asked": 20,
+  "hits": 20,
+  "same_answer": 20,
+  "hit_latency_ms_p50": 47.55,
+  "hit_latency_ms_p95": 61.11,
+  "same_questions_r7_latency_ms_p50": 3460.9500000000003,
+  "same_questions_r7_latency_ms_p95": 8983.68,
+  "rows": [
+    {
+      "question_id": "qst_0281",
+      "hit": true,
+      "latency_ms": 67.0,
+      "ttft_ms": 65.0,
+      "r7_latency_ms": 2783.8,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0350",
+      "hit": true,
+      "latency_ms": 35.9,
+      "ttft_ms": 34.9,
+      "r7_latency_ms": 8268.9,
+      "r7_path": "agent",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0499",
+      "hit": true,
+      "latency_ms": 49.1,
+      "ttft_ms": 47.7,
+      "r7_latency_ms": 1954.0,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0296",
+      "hit": true,
+      "latency_ms": 42.3,
+      "ttft_ms": 40.9,
+      "r7_latency_ms": 5054.0,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0330",
+      "hit": true,
+      "latency_ms": 45.7,
+      "ttft_ms": 44.7,
+      "r7_latency_ms": 2452.7,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0379",
+      "hit": true,
+      "latency_ms": 52.0,
+      "ttft_ms": 50.6,
+      "r7_latency_ms": 6051.4,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0114",
+      "hit": true,
+      "latency_ms": 42.3,
+      "ttft_ms": 41.3,
+      "r7_latency_ms": 1882.5,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0109",
+      "hit": true,
+      "latency_ms": 49.5,
+      "ttft_ms": 48.4,
+      "r7_latency_ms": 4630.8,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0301",
+      "hit": true,
+      "latency_ms": 43.7,
+      "ttft_ms": 41.9,
+      "r7_latency_ms": 2645.2,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0400",
+      "hit": true,
+      "latency_ms": 47.9,
+      "ttft_ms": 46.9,
+      "r7_latency_ms": 9494.4,
+      "r7_path": "agent",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0392",
+      "hit": true,
+      "latency_ms": 56.8,
+      "ttft_ms": 55.4,
+      "r7_latency_ms": 2526.0,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0077",
+      "hit": true,
+      "latency_ms": 38.8,
+      "ttft_ms": 37.5,
+      "r7_latency_ms": 4138.1,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0183",
+      "hit": true,
+      "latency_ms": 54.1,
+      "ttft_ms": 52.6,
+      "r7_latency_ms": 4593.8,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0095",
+      "hit": true,
+      "latency_ms": 47.2,
+      "ttft_ms": 46.2,
+      "r7_latency_ms": 2038.9,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0076",
+      "hit": true,
+      "latency_ms": 44.2,
+      "ttft_ms": 42.8,
+      "r7_latency_ms": 2178.9,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0342",
+      "hit": true,
+      "latency_ms": 53.9,
+      "ttft_ms": 52.4,
+      "r7_latency_ms": 8956.8,
+      "r7_path": "agent",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0449",
+      "hit": true,
+      "latency_ms": 42.2,
+      "ttft_ms": 40.8,
+      "r7_latency_ms": 6593.5,
+      "r7_path": "agent",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0407",
+      "hit": true,
+      "latency_ms": 60.8,
+      "ttft_ms": 59.8,
+      "r7_latency_ms": 4160.6,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0033",
+      "hit": true,
+      "latency_ms": 34.6,
+      "ttft_ms": 33.2,
+      "r7_latency_ms": 2090.3,
+      "r7_path": "fast",
+      "same_answer": true
+    },
+    {
+      "question_id": "qst_0382",
+      "hit": true,
+      "latency_ms": 54.9,
+      "ttft_ms": 53.6,
+      "r7_latency_ms": 2387.6,
+      "r7_path": "fast",
+      "same_answer": true
+    }
+  ],
+  "latency_cut_p50": 0.9863
+}
