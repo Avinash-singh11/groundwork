@@ -5,6 +5,24 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-12-21 - Day 11 (R7 results): queue finished, R7-fast below R3, R7b (router off) built and running
+
+- Done: eval queue ended 07:51 UTC; 6 run folders copied to the laptop and committed (6b19017), leaderboard regenerated.
+  R7-fast compared with R3 per question. Built R7b: env FAST_ROUTER=off = fast pipeline without the router (R3 search,
+  semantic cache, backup answerer); fixed the API refusing `fast` when no router exists. Deployed 98837cc on the VM
+  (FAST_ROUTER=off in infra/.env, PIPELINE still hybrid); R7b dev 100 started 12:43 UTC via infra/queue-r7b.txt.
+- Files: backend/groundwork/api/main.py, backend/tests/test_fast.py, infra/docker-compose.yml, infra/queue-r7b.txt (new).
+- Numbers: R7-fast 0.579 / correct 0.670, p50/p95 2883/8984 ms, TTFT p50 2112, 2.12 LLM calls, $0.00583/q
+  (results/R7-fast__20261220-162452) vs R3 0.607, 1772/4608 ms. Paths fast 88 (0.610) / agent 12 (0.349; R3 0.391 on the
+  same 12). Cache hit p50 47.6 ms vs 3461 ms, 20/20 hits (results/cache-check-replay__20261220-204030); threshold check
+  0 false hits, rewordings 86.7% hit at 0.92 (results/cache-check-threshold__20261220-162446). R3 golden 0.746
+  (results/R3-hybrid-fixed-golden__20261220-204036); R8 qwen 0.615, gemini-3.1 0.602 (results/R8-*). Tests 95/95.
+- Problems: noise floor: on the 88 fast-path questions retrieval and prompt were identical to R3, yet 0.636 vs 0.610
+  (6 better / 12 worse) = ~0.03 run-to-run noise. Router on the critical path: TTFT +560 ms (median, fast path).
+- Waiting on owner: DuckDNS token; Vercel env retype. Cerebras trial ends 2026-12-24.
+- Next step: when ~/eval-queue.status shows QUEUE END, scp results/R7b-fast-norouter__* to the laptop, check the gate
+  (overall >= 0.577 and p50 <= ~1950 ms); pass -> PIPELINE=fast in VM infra/.env + backend restart; fail -> hybrid stays.
+
 ## 2026-12-20 - Days 10-12 deploy: new code live on the VM, eval queue started (R7, golden, R8)
 
 - Done: VM moved from 55ac58d to 815d942 (pull, Redis added, backend + mcp rebuilt); staging containers removed; `fast`

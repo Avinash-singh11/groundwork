@@ -295,3 +295,14 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `curl -s http://127.0.0.1:8000/api/config` | Shows the commit, the default pipeline and all pipeline settings | Proof that the new code is live |
 | `curl -sN http://127.0.0.1:8000/api/ask -H 'Content-Type: application/json' -d '{"question":"<question>","pipeline":"fast"}' \| tail -c 1500` | Asks the fast pipeline and prints only the end: route, cache and step times | Smoke test; never during a run |
 | `tail -n 20 ~/eval-queue.status; tail -n 5 ~/eval-queue.log` | Last queue events and last run output | Checking the eval queue |
+
+### Day 11 R7 results and R7b deploy (2026-12-21)
+
+| Command | What it does | When to use it |
+|---|---|---|
+| `ls -1d ~/groundwork/results/*__202612*` (VM) | Lists run folders by name, one per line (`-d` = the folder itself, not its contents) | Finding run folders to copy |
+| `scp -r -i $HOME\.ssh\oracle_groundwork ubuntu@<vm-ip>:groundwork/results/<run1> ubuntu@<vm-ip>:groundwork/results/<run2> results\` (laptop) | Copies several VM folders (`-r` = whole folders) into the laptop's results\ | After a run or queue finishes |
+| `echo FAST_ROUTER=off >> infra/.env && tail -n 3 infra/.env` (VM) | Appends one setting (`>>` appends; `>` would wipe the file) and shows the end of the file | Changing a server setting |
+| `curl -s http://127.0.0.1:8000/api/config \| grep -o '"router":[^,]*'` (VM) | Prints only the router setting from the live config | Proof the switch reached the container |
+| `nohup bash infra/eval_queue.sh infra/queue-r7b.txt > ~/eval-queue.log 2>&1 &` (VM, in ~/groundwork) | Runs a one-job queue in the background; keeps running after logout | Any long eval run |
+| Prompt check: `ubuntu@groundwork-vm:~$` = VM, `PS C:\...>` = laptop | VM (bash) commands fail in PowerShell (`&&` and a trailing `&` are parse errors) | Before pasting any command |
