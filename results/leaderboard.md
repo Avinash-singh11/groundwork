@@ -32,5 +32,6 @@ Retrieval recall@10 scores the retriever alone. Latency is per question, where t
 | R5-agent__20261201-150851 | dev | 0.544 | 0.670 | 0.583 | 0.613 | n/a | 11289.2 | 14235.4 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R6-guardrails__20261202-080143 | dev | 0.557 | 0.660 | 0.614 | 0.590 | n/a | 3703.9 | 18404.4 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R7-fast__20261220-162452 | dev | 0.579 | 0.670 | 0.631 | 0.642 | n/a | 2883.0 | 8983.7 | Oracle VM A1.Flex 4 OCPU (ARM) |
+| R7b-fast-norouter__20261221-124307 | dev | 0.592 | 0.670 | 0.660 | 0.627 | n/a | 3115.5 | 10551.0 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R8-gemini-3.1-flash-lite__20261221-032410 | dev | 0.602 | 0.680 | 0.655 | 0.626 | n/a | 2029.9 | 21057.6 | Oracle VM A1.Flex 4 OCPU (ARM) |
 | R8-qwen-3.8-27b__20261220-230837 | dev | 0.615 | 0.690 | 0.670 | 0.662 | n/a | 1953.3 | 9542.3 | Oracle VM A1.Flex 4 OCPU (ARM) |
