@@ -5,6 +5,23 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-12-22 - Day 11 (R7b result): gate failed on latency, hybrid stays; full 500 run started on the VM
+
+- Done: R7b finished 21:57 UTC (QUEUE END), copied, leaderboard regenerated, committed (42bfa7c). Gate check: quality
+  passed, p50 failed -> PIPELINE stays hybrid. eval_queue.sh: RESUME_WAIT_S / MAX_RESUMES overridable by env; new
+  infra/queue-full500.txt (af8b733). VM pulled to af8b733; full 500 run started 22:40 UTC with MAX_RESUMES=200 (1/500 OK).
+- Files: infra/eval_queue.sh, infra/queue-full500.txt (new), results/R7b-fast-norouter__20261221-124307, results/leaderboard.md.
+- Numbers: R7b 0.592 / correct 0.670 / complete 0.660, p50/p95 3116/10551 ms, TTFT p50 1800, $0.00572/q
+  (results/R7b-fast-norouter__20261221-124307) vs R3 0.607, 1772/4608 ms. 7 better / 10 worse per question (noise).
+  Same search (127 vs 135 ms) and prompt (17,221 tokens in); the extra time is inside the Gemini call (TTFT minus search
+  1649 vs 1228 ms; 3.1 vs 2.0 ms per output token) = provider slower that day, likely; not proven (R3 timed 12-01).
+- Problems: the judge's 150 req/hour limit paused R7b 10 times (~9 h for 100 questions). Full 500 needs ~2.35M judge
+  tokens (estimate from R7b: 4,709/question) = ~2.5 days of the 1M/day cap -> finishes ~12-24 UTC, tight vs the trial
+  end. A same-day R3 vs R7b latency re-check was skipped: the R7b answers are cached (would hit) and it costs judge tokens.
+- Waiting on owner: Cerebras balance (full run judge ~$1.06 at list price, estimate); DuckDNS token; Vercel env retype.
+- Next step: on the VM `tail -n 3 ~/eval-queue.status; tail -n 1 ~/eval-queue.log`. Meanwhile Day 12 on the laptop
+  (R8 table, export_results.py -> /results) on "go". At QUEUE END scp results/R3-hybrid-fixed-full500__* and check it.
+
 ## 2026-12-21 - Day 11 (R7 results): queue finished, R7-fast below R3, R7b (router off) built and running
 
 - Done: eval queue ended 07:51 UTC; 6 run folders copied to the laptop and committed (6b19017), leaderboard regenerated.

@@ -306,3 +306,14 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `curl -s http://127.0.0.1:8000/api/config \| grep -o '"router":[^,]*'` (VM) | Prints only the router setting from the live config | Proof the switch reached the container |
 | `nohup bash infra/eval_queue.sh infra/queue-r7b.txt > ~/eval-queue.log 2>&1 &` (VM, in ~/groundwork) | Runs a one-job queue in the background; keeps running after logout | Any long eval run |
 | Prompt check: `ubuntu@groundwork-vm:~$` = VM, `PS C:\...>` = laptop | VM (bash) commands fail in PowerShell (`&&` and a trailing `&` are parse errors) | Before pasting any command |
+
+### R7b result and full 500 start (2026-12-21/22)
+| Command | What it does | When to use it |
+| --- | --- | --- |
+| `date -u; tail -n 4 ~/eval-queue.status; tail -n 2 ~/eval-queue.log` (VM) | Current UTC time, last queue events, latest question line (`NN/100 ...`) | Is the run still moving? Compare the times |
+| `PAUSED ... (rate limit); resume N/30` in the status file | The judge hit a limit; the queue waits 30 min and continues with --resume | Normal; only `FAILED` needs action |
+| `scp -i $HOME\.ssh\oracle_groundwork -r ubuntu@<vm-ip>:~/groundwork/results/<run> results/` (laptop) | Copies one finished run folder to the laptop | After `DONE <run>` and `QUEUE END` |
+| `cd ~/groundwork && sudo rm -rf results/<run> && git restore results/leaderboard.md && git status --short` (VM) | Removes the VM copy of a run already committed from the laptop, undoes the VM leaderboard change; empty output = clean | Before the next `git pull` on the VM |
+| `cd ~/groundwork && git pull && git log --oneline -1` (VM) | Pulls the laptop's commits and shows the newest one | Getting new code or queue files onto the VM |
+| `MAX_RESUMES=200 nohup bash infra/eval_queue.sh infra/queue-full500.txt > ~/eval-queue.log 2>&1 &` (VM, in ~/groundwork) | Starts the full 500 run in the background; `VAR=value cmd` sets a setting for that one command (200 retries x 30 min) | Runs that span several judge days |
+| `git push` on the VM fails with "key ... read only" | Expected: the VM's GitHub key can only pull; commit on the laptop | Never commit on the VM |
