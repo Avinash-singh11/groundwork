@@ -1,0 +1,3 @@
+# Continue the full 500 run (R3-hybrid-fixed-full500) after the judge's credit ran out on 2026-12-22 (HTTP 402);
+# same judge model (cerebras/gpt-oss-120b) on a topped-up key. Start with MAX_RESUMES=200.
+resume R3-hybrid-fixed-full500

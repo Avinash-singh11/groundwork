@@ -3,6 +3,7 @@
 #
 # Each line of the jobs file is one job (blank lines and # comments are skipped):
 #   answers <run-id> <extra run_answers.py arguments...>     an answer run through the live API (backend:8000)
+#   resume <run-id>                                          continue that run's newest unfinished folder
 #   cache-replay <n>                                         evals/cache_check.py replay on the latest R7-fast run
 #   cache-threshold                                          evals/cache_check.py threshold (dev + golden questions)
 #
@@ -80,7 +81,19 @@ run_answers() {  # run_answers <run-id> <args...>
   local id=$1; shift
   log "START $id $*"
   container "gw-q-$id" python -I evals/run_answers.py --run-id "$id" --api "$API" --hardware "$HARDWARE" "$@"
-  local code=$? tries=0
+  pause_and_resume "$id" $?
+}
+
+resume_answers() {  # resume_answers <run-id>: continue the newest unfinished results/<run-id>__* folder
+  local id=$1 folder; folder=$(unfinished_folder "$id")
+  if [ -z "$folder" ]; then log "SKIP resume $id: no unfinished folder"; return; fi
+  log "RESUME $id: $folder"
+  container "gw-q-$id" python -I evals/run_answers.py --resume "$folder"
+  pause_and_resume "$id" $?
+}
+
+pause_and_resume() {  # pause_and_resume <run-id> <exit code>: on a rate limit (2) wait and resume, then log the result
+  local id=$1 code=$2 tries=0
   while [ $code -eq 2 ] && [ $tries -lt $MAX_RESUMES ]; do
     local folder; folder=$(unfinished_folder "$id")
     [ -n "$folder" ] || break
@@ -127,6 +140,7 @@ while read -r kind rest; do
     ""|\#*) continue ;;
     answers) # shellcheck disable=SC2086
       run_answers $rest ;;
+    resume) resume_answers "$rest" ;;
     cache-replay) cache_replay "$rest" ;;
     cache-threshold) cache_threshold ;;
     *) log "SKIP unknown job: $kind $rest" ;;
