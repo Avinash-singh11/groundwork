@@ -5,6 +5,21 @@ Numbers only from saved runs in `results/` (write the run folder next to each nu
 
 ---
 
+## 2026-12-24 - Day 11/12: full 500 run stopped by the judge's credit (402), resumed on a new free key
+
+- Done: the full 500 run FAILED 2026-12-22 10:30 UTC at 319/500: Cerebras "Payment required" (trial credit used up; 402
+  is exit 1, so no auto-resume). Owner made a new Cerebras key ($5 free signup credit, expires 2027-01-23, auto-recharge
+  off); tested from the laptop (HTTP 200, gpt-oss-120b, 1M tokens/day, 150 req/h). Added queue job `resume <run-id>`;
+  dry-run with fake docker/curl OK (RESUME, 2 pauses, DONE, SKIP). Committed (f2c4d3c), .env copied to the VM, VM
+  rebooted and pulled, run resumed 21:54 UTC: 320/500 judged with the new key.
+- Files: infra/eval_queue.sh, infra/queue-full500-resume.txt (new); docs from the previous wrap committed (1ff77ee).
+- Numbers: none from finished runs (full 500 in progress, results/R3-hybrid-fixed-full500__20261221-224036).
+- Problems: the credit risk was flagged but the balance was never checked before the start. Estimates: first part ran
+  ~27 questions/hour; the remaining 181 need ~0.85M judge tokens (~$0.38 list price), finish ~12-24 05:00 UTC.
+- Waiting on owner: DuckDNS token; Vercel env retype.
+- Next step: on the VM `tail -n 3 ~/eval-queue.status; tail -n 1 ~/eval-queue.log`; at DONE + QUEUE END scp the folder,
+  check the score, regenerate leaderboard + /results, prepare the Onyx submission. Day 12 laptop work on "go".
+
 ## 2026-12-22 - Day 11 (R7b result): gate failed on latency, hybrid stays; full 500 run started on the VM
 
 - Done: R7b finished 21:57 UTC (QUEUE END), copied, leaderboard regenerated, committed (42bfa7c). Gate check: quality

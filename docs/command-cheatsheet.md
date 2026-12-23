@@ -317,3 +317,14 @@ Format: command | what it does | when to use it. Windows PowerShell unless the t
 | `cd ~/groundwork && git pull && git log --oneline -1` (VM) | Pulls the laptop's commits and shows the newest one | Getting new code or queue files onto the VM |
 | `MAX_RESUMES=200 nohup bash infra/eval_queue.sh infra/queue-full500.txt > ~/eval-queue.log 2>&1 &` (VM, in ~/groundwork) | Starts the full 500 run in the background; `VAR=value cmd` sets a setting for that one command (200 retries x 30 min) | Runs that span several judge days |
 | `git push` on the VM fails with "key ... read only" | Expected: the VM's GitHub key can only pull; commit on the laptop | Never commit on the VM |
+
+### Full 500 resume (2026-12-23)
+| Command | What it does | When to use it |
+| --- | --- | --- |
+| `wc -l ~/groundwork/results/<run>/per_question.jsonl` (VM) | Counts finished questions (one line each) | How far did a stopped run get? |
+| `tail -n 3 ~/eval-queue.log \| cut -c1-200` (VM) | Last log lines, cut to 200 characters | Reading a long error |
+| `scp -i $HOME\.ssh\oracle_groundwork .env ubuntu@<vm-ip>:~/groundwork/.env` (laptop) | Copies the laptop's .env (new keys) to the VM, replacing it | After changing a key |
+| `sudo reboot` (VM) | Restarts the VM; services with `restart: unless-stopped` come back by themselves | Only when no queue is running |
+| `until curl -sf http://127.0.0.1:8000/api/health; do sleep 3; done` (VM) | Waits until the backend answers | After a reboot or a restart |
+| `MAX_RESUMES=200 nohup bash infra/eval_queue.sh infra/queue-full500-resume.txt > ~/eval-queue.log 2>&1 &` (VM) | Continues a stopped run (`resume <run-id>` job) with automatic pause and retry | After a FAILED run is fixed |
+| HTTP 402 "Payment required" in the log | Provider credit is used up; not retried (exit 1) | Top up or new key, then resume |
