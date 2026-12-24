@@ -52,6 +52,7 @@ const results = data as unknown as {
   ladder: Rung[];
   models: AnswerRow[];
   golden: AnswerRow[];
+  full?: AnswerRow[];
   cache: { threshold?: CacheCheck; replay?: CacheCheck };
 };
 
@@ -138,6 +139,28 @@ export default function ResultsPage() {
                 fmtCost(m.cost_per_question),
               ])}
               links={results.models.map((m) => m.folder)}
+            />
+          </Section>
+        ) : null}
+
+        {results.full?.length ? (
+          <Section
+            title="Full benchmark (500 questions)"
+            note="The live pipeline on all 500 EnterpriseRAG-Bench questions, scored by our own judge. The official score comes only from the benchmark maintainers."
+          >
+            <Table
+              head={["Run", "Questions", "Overall", "Correct", "Complete", "p50", "p95", "Cost / q"]}
+              rows={results.full.map((f) => [
+                <span key="f" className="font-mono text-[12px] text-fg">{f.folder.split("__")[0]}</span>,
+                String(f.n),
+                pct(f.overall),
+                pct(f.correctness),
+                pct(f.completeness),
+                fmtMs(f.p50_ms),
+                fmtMs(f.p95_ms),
+                fmtCost(f.cost_per_question),
+              ])}
+              links={results.full.map((f) => f.folder)}
             />
           </Section>
         ) : null}

@@ -199,6 +199,97 @@
     "fallbacks": null
    },
    "retrieval": null
+  },
+  {
+   "rung": "R7",
+   "change": "Cache + router + parallel search",
+   "served": false,
+   "answers": {
+    "folder": "R7-fast__20261220-162452",
+    "slice": "dev",
+    "n": 100,
+    "answerer": "gemini/gemini-3.5-flash-lite",
+    "pipeline": "fast",
+    "overall": 0.5785287267080745,
+    "correctness": 0.67,
+    "completeness": 0.6312466754260232,
+    "p50_ms": 2883.0,
+    "p95_ms": 8983.679999999998,
+    "ttft_p50_ms": 2112.15,
+    "cost_per_question": 0.0058340855,
+    "llm_calls": 2.12,
+    "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+    "judge": "cerebras/gpt-oss-120b",
+    "by_type": {
+     "basic": 0.7705,
+     "completeness": 0.0815,
+     "conflicting_info": 0.8071,
+     "constrained": 0.7701,
+     "high_level": 0.0,
+     "info_not_found": 1.0,
+     "intra_document_reasoning": 0.75,
+     "miscellaneous": 0.6875,
+     "project_related": 0.4785,
+     "semantic": 0.2453
+    },
+    "fast": {
+     "paths": {
+      "agent": 12,
+      "fast": 88
+     },
+     "overall_by_path": {
+      "agent": 0.3491,
+      "fast": 0.6098
+     },
+     "latency_ms_p50_by_path": {
+      "agent": 8522.9,
+      "fast": 2673.3500000000004
+     },
+     "router_errors": 0,
+     "cache_hits": 0,
+     "cache_best_similarity_max": 0.776,
+     "paths_by_type": {
+      "basic": {
+       "fast": 34,
+       "agent": 1
+      },
+      "completeness": {
+       "agent": 3,
+       "fast": 1
+      },
+      "conflicting_info": {
+       "fast": 4
+      },
+      "constrained": {
+       "fast": 5,
+       "agent": 1
+      },
+      "high_level": {
+       "agent": 1,
+       "fast": 1
+      },
+      "info_not_found": {
+       "fast": 4
+      },
+      "intra_document_reasoning": {
+       "fast": 8
+      },
+      "miscellaneous": {
+       "fast": 4
+      },
+      "project_related": {
+       "agent": 5,
+       "fast": 3
+      },
+      "semantic": {
+       "fast": 24,
+       "agent": 1
+      }
+     }
+    },
+    "fallbacks": 0
+   },
+   "retrieval": null
   }
  ],
  "models": [
@@ -233,8 +324,209 @@
    "fast": null,
    "fallbacks": null,
    "label": "gemini/gemini-3.5-flash-lite"
+  },
+  {
+   "folder": "R8-gemini-3.1-flash-lite__20261221-032410",
+   "slice": "dev",
+   "n": 100,
+   "answerer": "gemini/gemini-3.1-flash-lite",
+   "pipeline": "hybrid",
+   "overall": 0.601606452726018,
+   "correctness": 0.68,
+   "completeness": 0.6546192732388384,
+   "p50_ms": 2029.9499999999998,
+   "p95_ms": 21057.594999999907,
+   "ttft_p50_ms": 1284.2,
+   "cost_per_question": 0.00459548,
+   "llm_calls": 1.0,
+   "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+   "judge": "cerebras/gpt-oss-120b",
+   "by_type": {
+    "basic": 0.81,
+    "completeness": 0.3043,
+    "conflicting_info": 0.7357,
+    "constrained": 0.813,
+    "high_level": 0.0,
+    "info_not_found": 1.0,
+    "intra_document_reasoning": 0.875,
+    "miscellaneous": 0.5,
+    "project_related": 0.434,
+    "semantic": 0.252
+   },
+   "fast": null,
+   "fallbacks": 0,
+   "label": "gemini/gemini-3.1-flash-lite"
+  },
+  {
+   "folder": "R8-qwen-3.8-27b__20261220-230837",
+   "slice": "dev",
+   "n": 100,
+   "answerer": "cerebras/qwen-3.8-27b",
+   "pipeline": "hybrid",
+   "overall": 0.6153948412698412,
+   "correctness": 0.69,
+   "completeness": 0.670492109943197,
+   "p50_ms": 1953.35,
+   "p95_ms": 9542.29,
+   "ttft_p50_ms": 1856.35,
+   "cost_per_question": 0.022672573699999997,
+   "llm_calls": 1.0,
+   "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+   "judge": "cerebras/gpt-oss-120b",
+   "by_type": {
+    "basic": 0.7133,
+    "completeness": 0.5,
+    "conflicting_info": 0.8786,
+    "constrained": 0.8732,
+    "high_level": 0.0,
+    "info_not_found": 1.0,
+    "intra_document_reasoning": 0.875,
+    "miscellaneous": 0.75,
+    "project_related": 0.5712,
+    "semantic": 0.29
+   },
+   "fast": null,
+   "fallbacks": 0,
+   "label": "cerebras/qwen-3.8-27b"
   }
  ],
- "golden": [],
- "cache": {}
+ "golden": [
+  {
+   "folder": "R3-hybrid-fixed-golden__20261220-204036",
+   "slice": "golden",
+   "n": 100,
+   "answerer": "gemini/gemini-3.5-flash-lite",
+   "pipeline": "hybrid",
+   "overall": 0.7458333333333332,
+   "correctness": 0.79,
+   "completeness": 0.7868333333333334,
+   "p50_ms": 2314.0,
+   "p95_ms": 4582.315,
+   "ttft_p50_ms": 1728.1,
+   "cost_per_question": 0.0053380204,
+   "llm_calls": 1.0,
+   "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+   "judge": "cerebras/gpt-oss-120b",
+   "by_type": {
+    "basic": 0.6292,
+    "constrained": 0.7375,
+    "info_not_found": 1.0,
+    "intra_document_reasoning": 0.9125,
+    "semantic": 0.45
+   },
+   "fast": null,
+   "fallbacks": 0
+  }
+ ],
+ "full": [
+  {
+   "folder": "R3-hybrid-fixed-full500__20261221-224036",
+   "slice": "full",
+   "n": 500,
+   "answerer": "gemini/gemini-3.5-flash-lite",
+   "pipeline": "hybrid",
+   "overall": 0.5292013630160689,
+   "correctness": 0.634,
+   "completeness": 0.6030393332696105,
+   "p50_ms": 4107.35,
+   "p95_ms": 9770.945,
+   "ttft_p50_ms": 2798.4,
+   "cost_per_question": 0.005708421139999999,
+   "llm_calls": 1.0,
+   "hardware": "Oracle VM A1.Flex 4 OCPU (ARM)",
+   "judge": "cerebras/gpt-oss-120b",
+   "by_type": {
+    "basic": 0.6527,
+    "completeness": 0.2008,
+    "conflicting_info": 0.6349,
+    "constrained": 0.629,
+    "high_level": 0.3917,
+    "info_not_found": 1.0,
+    "intra_document_reasoning": 0.7458,
+    "miscellaneous": 0.7675,
+    "project_related": 0.3006,
+    "semantic": 0.2693
+   },
+   "fast": null,
+   "fallbacks": 0
+  }
+ ],
+ "cache": {
+  "threshold": {
+   "folder": "cache-check-threshold__20261220-162446",
+   "questions": 200,
+   "dev": 100,
+   "golden": 100,
+   "encoder": "bge-small-en-v1.5",
+   "max_distinct_similarity": 0.7870755195617676,
+   "closest_pair": [
+    "What is the specific `thermal_throttle_ceiling` configuration parameter required in the canary manifest to ensure GPU stability during inference rollouts, and what is the default value mandated by the SLO Safeguard Playbook?",
+    "What is the specific max_gpu_clock_ghz threshold that triggers the automated canary rollback policy for EngageFlow's production model rollouts in the Redwood VPC configuration?"
+   ],
+   "paraphrase_similarity_min": 0.7140061259269714,
+   "paraphrase_similarity_median": 0.9717393815517426,
+   "generator": "cerebras/qwen-3.8-27b",
+   "thresholds": [
+    {
+     "threshold": 0.85,
+     "false_hit_pairs": 0,
+     "paraphrase_hit_rate": 0.933
+    },
+    {
+     "threshold": 0.88,
+     "false_hit_pairs": 0,
+     "paraphrase_hit_rate": 0.933
+    },
+    {
+     "threshold": 0.9,
+     "false_hit_pairs": 0,
+     "paraphrase_hit_rate": 0.933
+    },
+    {
+     "threshold": 0.92,
+     "false_hit_pairs": 0,
+     "paraphrase_hit_rate": 0.867
+    },
+    {
+     "threshold": 0.94,
+     "false_hit_pairs": 0,
+     "paraphrase_hit_rate": 0.8
+    },
+    {
+     "threshold": 0.95,
+     "false_hit_pairs": 0,
+     "paraphrase_hit_rate": 0.767
+    },
+    {
+     "threshold": 0.96,
+     "false_hit_pairs": 0,
+     "paraphrase_hit_rate": 0.6
+    },
+    {
+     "threshold": 0.97,
+     "false_hit_pairs": 0,
+     "paraphrase_hit_rate": 0.533
+    },
+    {
+     "threshold": 0.98,
+     "false_hit_pairs": 0,
+     "paraphrase_hit_rate": 0.333
+    }
+   ],
+   "threshold_in_code": 0.92
+  },
+  "replay": {
+   "folder": "cache-check-replay__20261220-204030",
+   "api": "http://backend:8000",
+   "r7_run": "R7-fast__20261220-162452",
+   "asked": 20,
+   "hits": 20,
+   "same_answer": 20,
+   "hit_latency_ms_p50": 47.55,
+   "hit_latency_ms_p95": 61.11,
+   "same_questions_r7_latency_ms_p50": 3460.9500000000003,
+   "same_questions_r7_latency_ms_p95": 8983.68,
+   "latency_cut_p50": 0.9863
+  }
+ }
 }

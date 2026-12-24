@@ -76,6 +76,8 @@ def main() -> None:
             row = answer_row(p.name)
             models.append({**row, "label": row["answerer"]})
     golden = [answer_row(p.name) for p in sorted(RESULTS.glob("*-golden__*")) if load(p.name)]
+    full = [answer_row(p.name) for p in sorted(RESULTS.glob("*-full500__*"))
+            if load(p.name) and load(p.name)["config"]["slice"] == "full"]
     cache = {}
     for kind in ("threshold", "replay"):
         found = sorted(p for p in RESULTS.glob(f"cache-check-{kind}__*") if (p / "cache_check.json").exists())
@@ -87,8 +89,8 @@ def main() -> None:
             cache[kind] = {"folder": found[-1].name, **data}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"served": SERVED, "ladder": ladder, "models": models, "golden": golden,
-                               "cache": cache}, indent=1), encoding="utf-8")
-    print(f"wrote {OUT}: {len(ladder)} rungs, {len(models)} models, {len(golden)} golden runs, cache {list(cache)}")
+                               "full": full, "cache": cache}, indent=1), encoding="utf-8")
+    print(f"wrote {OUT}: {len(ladder)} rungs, {len(models)} models, {len(golden)} golden runs, {len(full)} full runs, cache {list(cache)}")
 
 
 if __name__ == "__main__":
